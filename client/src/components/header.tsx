@@ -3,7 +3,7 @@ import { Search, User, ShoppingCart, ChefHat, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import ChatWindow from "@/components/chat/ChatWindow";
-import type { Product } from "../../../shared/schema";
+import type { Product } from "@/types";
 
 interface HeaderProps {
   onSearch: (query: string) => void;

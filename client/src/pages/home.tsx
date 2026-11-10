@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Header from "@/components/header";
 import ProductCard from "@/components/product-card";
 import CartSidebar from "@/components/cart-sidebar";
@@ -39,7 +39,7 @@ import { Search } from "lucide-react";
 import { useCart } from "@/hooks/use-cart";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useToast } from "@/hooks/use-toast";
-import type { Product } from "@shared/schema";
+import type { PaginatedProducts } from "@/types";
 
 const DEMO_STORAGE_KEY = "htr_demo_seen";
 const DEMO_CHAT_MESSAGE = "paneer butter masala";
@@ -49,14 +49,6 @@ type SpotlightRect = {
   left: number;
   width: number;
   height: number;
-};
-
-type PaginatedProducts = {
-  items: Product[];
-  page: number;
-  pageSize: number;
-  total: number;
-  hasMore: boolean;
 };
 
 export default function Home() {
@@ -115,7 +107,7 @@ export default function Home() {
     error,
   } = useQuery<PaginatedProducts>({
     queryKey: [productsUrl],
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,
   });
 
   const { data: categories = [] } = useQuery<string[]>({
@@ -459,7 +451,7 @@ export default function Home() {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
             {products.map((product) => (
               <ProductCard
-                key={product._id || product.id}
+                key={product.id}
                 product={product}
                 onAddToCart={addToCart}
               />

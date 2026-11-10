@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import type { Product } from "@shared/schema";
+import type { Product } from "@/types";
 import { API_BASE } from "@/lib/apiBase";
 
 export interface CartItem {
@@ -24,8 +24,7 @@ export function useCart() {
       console.error("Product object is missing or invalid:", product);
       return;
     }
-    // Support both _id and id
-    const productId = product._id || product.id;
+    const productId = product.id;
     if (!productId || typeof productId !== "string") {
       console.error("Product object is missing or invalid:", product);
       return;

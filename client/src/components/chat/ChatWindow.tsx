@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE } from "@/lib/apiBase";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-// @ts-ignore
-import type { Product } from "../../../shared/schema";
+import type { IngredientMatch, Product } from "@/types";
 
 interface ChatWindowProps {
   onClose: () => void;
@@ -11,11 +10,6 @@ interface ChatWindowProps {
   demoMessage?: string;
   demoAutoSend?: boolean;
   demoAutoAddFirst?: boolean;
-}
-
-interface IngredientMatch {
-  ingredient: string;
-  matches: Product[];
 }
 
 export default function ChatWindow({
@@ -109,7 +103,9 @@ export default function ChatWindow({
         }
       } catch (err) {
         const errorMessage =
-          err?.message || "Sorry, I couldn't process your request.";
+          err instanceof Error
+            ? err.message
+            : "Sorry, I couldn't process your request.";
         setMessages((prev) => [...prev, { sender: "ai", text: errorMessage }]);
         setTimeout(() => {
           setMessages((prev) => [

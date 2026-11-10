@@ -3,7 +3,7 @@ import { Heart, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import type { Product } from "../../../shared/schema"; // Import shared Product type
+import type { Product } from "@/types";
 
 interface ProductCardProps {
   product: Product;
