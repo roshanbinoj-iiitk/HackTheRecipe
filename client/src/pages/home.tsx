@@ -559,11 +559,11 @@ export default function Home() {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             <div>
               <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                Walmart
+                HackTheRecipe
               </h3>
               <p className="text-gray-600 text-sm">
-                Your trusted partner for fresh groceries and daily essentials
-                delivered to your doorstep.
+                Tell Recipe Master what you want to cook and build the whole
+                grocery cart in one conversation.
               </p>
             </div>
             <div>
@@ -572,7 +572,7 @@ export default function Home() {
                 <li>
                   <a
                     href="#"
-                    className="hover:text-walmart-blue transition-colors"
+                    className="hover:text-brand-blue transition-colors"
                   >
                     About Us
                   </a>
@@ -580,7 +580,7 @@ export default function Home() {
                 <li>
                   <a
                     href="#"
-                    className="hover:text-walmart-blue transition-colors"
+                    className="hover:text-brand-blue transition-colors"
                   >
                     Contact
                   </a>
@@ -588,7 +588,7 @@ export default function Home() {
                 <li>
                   <a
                     href="#"
-                    className="hover:text-walmart-blue transition-colors"
+                    className="hover:text-brand-blue transition-colors"
                   >
                     Terms of Service
                   </a>
@@ -601,7 +601,7 @@ export default function Home() {
                 <li>
                   <a
                     href="#"
-                    className="hover:text-walmart-blue transition-colors"
+                    className="hover:text-brand-blue transition-colors"
                   >
                     Fruits & Vegetables
                   </a>
@@ -609,7 +609,7 @@ export default function Home() {
                 <li>
                   <a
                     href="#"
-                    className="hover:text-walmart-blue transition-colors"
+                    className="hover:text-brand-blue transition-colors"
                   >
                     Dairy & Eggs
                   </a>
@@ -617,7 +617,7 @@ export default function Home() {
                 <li>
                   <a
                     href="#"
-                    className="hover:text-walmart-blue transition-colors"
+                    className="hover:text-brand-blue transition-colors"
                   >
                     Snacks & Beverages
                   </a>
@@ -629,7 +629,7 @@ export default function Home() {
               <div className="flex space-x-3">
                 <a
                   href="#"
-                  className="text-gray-400 hover:text-walmart-blue transition-colors"
+                  className="text-gray-400 hover:text-brand-blue transition-colors"
                 >
                   <span className="sr-only">Facebook</span>
                   <svg
@@ -646,7 +646,7 @@ export default function Home() {
                 </a>
                 <a
                   href="#"
-                  className="text-gray-400 hover:text-walmart-blue transition-colors"
+                  className="text-gray-400 hover:text-brand-blue transition-colors"
                 >
                   <span className="sr-only">Twitter</span>
                   <svg
@@ -659,7 +659,7 @@ export default function Home() {
                 </a>
                 <a
                   href="#"
-                  className="text-gray-400 hover:text-walmart-blue transition-colors"
+                  className="text-gray-400 hover:text-brand-blue transition-colors"
                 >
                   <span className="sr-only">Instagram</span>
                   <svg
@@ -678,7 +678,11 @@ export default function Home() {
             </div>
           </div>
           <div className="border-t border-gray-200 mt-8 pt-6 text-center text-sm text-gray-600">
-            <p>&copy; 2024 Walmart. All rights reserved.</p>
+            <p>
+              &copy; 2026 HackTheRecipe · Portfolio demo. Product data from the
+              public BigBasket dataset; not affiliated with BigBasket or
+              Walmart.
+            </p>
           </div>
         </div>
       </footer>
@@ -697,7 +701,7 @@ export default function Home() {
       {isDemoOpen && spotlightRect && (
         <div className="pointer-events-none fixed inset-0 z-40">
           <div
-            className="absolute rounded-xl border-2 border-walmart-yellow/80 transition-all duration-200"
+            className="absolute rounded-xl border-2 border-brand-yellow/80 transition-all duration-200"
             style={{
               top: spotlightRect.top,
               left: spotlightRect.left,

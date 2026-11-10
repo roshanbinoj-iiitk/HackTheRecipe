@@ -76,7 +76,7 @@ export default function ProductCard({
         <div className="mb-2">
           <Badge
             variant="outline"
-            className="text-walmart-blue border-walmart-blue"
+            className="text-brand-blue border-brand-blue"
           >
             {product.brand}
           </Badge>
@@ -109,7 +109,7 @@ export default function ProductCard({
         </div>
 
         <Button
-          className="w-full bg-walmart-blue text-white hover:bg-walmart-dark-blue font-medium text-sm"
+          className="w-full bg-brand-blue text-white hover:bg-brand-dark-blue font-medium text-sm"
           onClick={handleAddToCart}
         >
           <ShoppingCart className="mr-2" size={16} />

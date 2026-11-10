@@ -1,4 +1,6 @@
-# Walmart Product Catalog
+# HackTheRecipe
+
+> Portfolio demo: a grocery store where you type a dish and an AI assistant builds the cart. Not a real shop, and not affiliated with BigBasket or Walmart.
 
 ## AI-Powered Recipe Assistant
 
@@ -21,7 +23,7 @@ This is a full-stack e-commerce product catalog built with React (frontend) and 
 - 🔍 **Search**: Real-time product search by name, brand, or category
 - 🏷️ **Filtering**: Category-based filtering and price sorting
 - 📱 **Responsive**: Mobile-first design with Tailwind CSS
-- 🎨 **Walmart Theme**: Blue/yellow branding with modern UI
+- 🎨 **Theme**: Blue/yellow brand colours defined as CSS variables
 - 💾 **Data Persistence**: Cart in `localStorage`; product catalogue in SQLite
 
 ## Tech Stack
@@ -30,7 +32,7 @@ This is a full-stack e-commerce product catalog built with React (frontend) and 
 - **Backend**: FastAPI (Python 3.12)
 - **UI Components**: Shadcn/ui (Radix UI primitives)
 - **State Management**: TanStack Query, React hooks
-- **Styling**: Tailwind CSS with custom Walmart theme
+- **Styling**: Tailwind CSS with a small custom brand theme
 
 ## Quick Start
 
@@ -129,9 +131,9 @@ Edit `client/src/index.css` to customize colors:
 
 ```css
 :root {
-  --walmart-blue: hsl(207, 100%, 40%);
-  --walmart-yellow: hsl(48, 100%, 56%);
-  --walmart-dark-blue: hsl(207, 100%, 28%);
+  --brand-blue: hsl(207, 100%, 40%);
+  --brand-yellow: hsl(48, 100%, 56%);
+  --brand-dark-blue: hsl(207, 100%, 28%);
 }
 ```
 
@@ -183,10 +185,16 @@ Refer to your cloud provider's documentation for
 4. Test thoroughly
 5. Submit a pull request
 
+## Data and attribution
+
+Product data comes from the public **BigBasket product dataset** (`fastapi_server/bigbasket_products.csv`, 27,554 products after dropping one row with a blank name). Product images are not served by this app; cards show a placeholder when a remote image is unavailable.
+
+> **Licence check pending:** the dataset's licence and any attribution it requires still need to be confirmed on its source page and recorded here.
+
 ## License
 
-MIT License - feel free to use this project for personal or commercial purposes.
+The source code is MIT licensed. The product dataset is third-party data and is covered by its own licence (see above).
 
 ## Support
 
-For issues or questions, please create an issue in the repository or contact the maintainer.# HackTheRecipe
+For issues or questions, please create an issue in the repository or contact the maintainer.

@@ -24,10 +24,10 @@
   --ring: hsl(20, 14.3%, 4.1%);
   --radius: 0.5rem;
   
-  /* Walmart Colors */
-  --walmart-blue: hsl(207, 100%, 40%);
-  --walmart-yellow: hsl(48, 100%, 56%);
-  --walmart-dark-blue: hsl(207, 100%, 28%);
+  /* Brand colours */
+  --brand-blue: hsl(207, 100%, 40%);
+  --brand-yellow: hsl(48, 100%, 56%);
+  --brand-dark-blue: hsl(207, 100%, 28%);
 }
 
 .dark {
@@ -64,28 +64,28 @@
 }
 
 @layer utilities {
-  .walmart-blue {
-    color: var(--walmart-blue);
+  .brand-blue {
+    color: var(--brand-blue);
   }
   
-  .bg-walmart-blue {
-    background-color: var(--walmart-blue);
+  .bg-brand-blue {
+    background-color: var(--brand-blue);
   }
   
-  .walmart-yellow {
-    color: var(--walmart-yellow);
+  .brand-yellow {
+    color: var(--brand-yellow);
   }
   
-  .bg-walmart-yellow {
-    background-color: var(--walmart-yellow);
+  .bg-brand-yellow {
+    background-color: var(--brand-yellow);
   }
   
-  .walmart-dark-blue {
-    color: var(--walmart-dark-blue);
+  .brand-dark-blue {
+    color: var(--brand-dark-blue);
   }
   
-  .bg-walmart-dark-blue {
-    background-color: var(--walmart-dark-blue);
+  .bg-brand-dark-blue {
+    background-color: var(--brand-dark-blue);
   }
   
   .line-clamp-2 {

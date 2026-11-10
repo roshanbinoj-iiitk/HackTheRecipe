@@ -74,7 +74,7 @@ export default function Header({
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
             <div className="flex items-center">
-              <div className="text-2xl font-bold text-walmart-blue">
+              <div className="text-2xl font-bold text-brand-blue">
                 <ShoppingCart className="inline mr-2" size={28} />
                 HackTheRecipe
               </div>
@@ -88,7 +88,7 @@ export default function Header({
                   value={localSearchQuery}
                   onChange={handleInputChange}
                   placeholder="Search for products, brands and more..."
-                  className="w-full pl-10 pr-4 bg-gray-50 border-gray-300 focus:border-walmart-blue focus:ring-2 focus:ring-walmart-blue focus:ring-opacity-20"
+                  className="w-full pl-10 pr-4 bg-gray-50 border-gray-300 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue focus:ring-opacity-20"
                   ref={searchInputRef}
                 />
                 <Search
@@ -100,7 +100,7 @@ export default function Header({
               <Button
                 type="button"
                 variant="outline"
-                className="ml-2 px-4 py-2 h-10 bg-walmart-blue text-white hover:bg-walmart-dark-blue border-walmart-blue flex items-center space-x-2"
+                className="ml-2 px-4 py-2 h-10 bg-brand-blue text-white hover:bg-brand-dark-blue border-brand-blue flex items-center space-x-2"
                 onClick={toggleChat}
                 ref={chatButtonRef}
               >
@@ -115,7 +115,7 @@ export default function Header({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-gray-600 hover:text-walmart-blue"
+                  className="text-gray-600 hover:text-brand-blue"
                   onClick={onReplayDemo}
                 >
                   <Sparkles size={18} className="mr-1" />
@@ -125,20 +125,20 @@ export default function Header({
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-gray-600 hover:text-walmart-blue"
+                className="text-gray-600 hover:text-brand-blue"
               >
                 <User size={20} />
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-gray-600 hover:text-walmart-blue relative"
+                className="text-gray-600 hover:text-brand-blue relative"
                 onClick={onCartClick}
                 ref={cartButtonRef}
               >
                 <ShoppingCart size={20} />
                 {cartCount > 0 && (
-                  <span className="absolute -top-2 -right-2 bg-walmart-yellow text-walmart-dark-blue text-xs rounded-full h-5 w-5 flex items-center justify-center font-medium">
+                  <span className="absolute -top-2 -right-2 bg-brand-yellow text-brand-dark-blue text-xs rounded-full h-5 w-5 flex items-center justify-center font-medium">
                     {cartCount > 99 ? "99+" : cartCount}
                   </span>
                 )}

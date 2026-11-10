@@ -221,7 +221,7 @@ export default function ChatWindow({
             }
           `}</style>
         )}
-        <div className="flex justify-between items-center p-2 border-b bg-walmart-blue text-white rounded-t-lg">
+        <div className="flex justify-between items-center p-2 border-b bg-brand-blue text-white rounded-t-lg">
           <span>Ingredient Confirmation</span>
           <button onClick={onClose} className="text-white font-bold text-lg">
             ×
@@ -229,7 +229,7 @@ export default function ChatWindow({
         </div>
         <div className="flex-1 p-2 overflow-y-auto space-y-2 text-sm flex flex-col">
           {showDemoPointer && (
-            <div className="text-xs text-walmart-blue font-medium">
+            <div className="text-xs text-brand-blue font-medium">
               Auto-adding for demo
             </div>
           )}
@@ -239,7 +239,7 @@ export default function ChatWindow({
               key={idx}
               className={`p-2 rounded-md max-w-[80%] ${
                 msg.sender === "user"
-                  ? "bg-walmart-blue text-white self-end ml-auto"
+                  ? "bg-brand-blue text-white self-end ml-auto"
                   : "bg-gray-100 text-gray-800 self-start mr-auto"
               }`}
             >
@@ -249,7 +249,7 @@ export default function ChatWindow({
           {/* Ingredient confirmation content below */}
           <div className="mb-2 font-semibold">
             Ingredient:{" "}
-            <span className="text-walmart-blue">{ing.ingredient}</span>
+            <span className="text-brand-blue">{ing.ingredient}</span>
           </div>
           {ing.matches.length === 0 && (
             <div className="text-gray-500">No close product matches found.</div>
@@ -357,7 +357,7 @@ export default function ChatWindow({
                                   />
                                 </svg>
                                 <span
-                                  className="absolute left-40 top-40 h-32 w-32 rounded-full border border-walmart-yellow"
+                                  className="absolute left-40 top-40 h-32 w-32 rounded-full border border-brand-yellow"
                                   style={{
                                     animation:
                                       "demo-pointer-click 1.2s ease-in-out infinite",
@@ -394,7 +394,7 @@ export default function ChatWindow({
   ) {
     return (
       <div className="fixed bottom-4 right-4 w-[40rem] h-[42rem] bg-white border border-gray-300 shadow-lg rounded-lg flex flex-col z-50">
-        <div className="flex justify-between items-center p-2 border-b bg-walmart-blue text-white rounded-t-lg">
+        <div className="flex justify-between items-center p-2 border-b bg-brand-blue text-white rounded-t-lg">
           <span>Chat with AI</span>
           <button onClick={onClose} className="text-white font-bold text-lg">
             ×
@@ -426,7 +426,7 @@ export default function ChatWindow({
   // Default chat UI
   return (
     <div className="fixed bottom-4 right-4 w-[40rem] h-[42rem] bg-white border border-gray-300 shadow-lg rounded-lg flex flex-col z-50">
-      <div className="flex justify-between items-center p-2 border-b bg-walmart-blue text-white rounded-t-lg">
+      <div className="flex justify-between items-center p-2 border-b bg-brand-blue text-white rounded-t-lg">
         <span>Chat with AI</span>
         <button onClick={onClose} className="text-white font-bold text-lg">
           ×
@@ -438,7 +438,7 @@ export default function ChatWindow({
             key={idx}
             className={`p-2 rounded-md max-w-[80%] ${
               msg.sender === "user"
-                ? "bg-walmart-blue text-white self-end ml-auto"
+                ? "bg-brand-blue text-white self-end ml-auto"
                 : "bg-gray-100 text-gray-800 self-start mr-auto"
             }`}
           >

@@ -49,7 +49,7 @@ export default function CartSidebar({
             </p>
             <Button
               onClick={onClose}
-              className="bg-walmart-blue hover:bg-walmart-dark-blue"
+              className="bg-brand-blue hover:bg-brand-dark-blue"
             >
               Continue Shopping
             </Button>
@@ -155,7 +155,7 @@ export default function CartSidebar({
           </div>
 
           <div className="space-y-2">
-            <Button className="w-full bg-walmart-blue hover:bg-walmart-dark-blue text-white font-medium">
+            <Button className="w-full bg-brand-blue hover:bg-brand-dark-blue text-white font-medium">
               Proceed to Checkout
             </Button>
             <Button variant="outline" className="w-full" onClick={onClose}>
