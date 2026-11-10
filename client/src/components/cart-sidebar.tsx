@@ -14,7 +14,7 @@ interface CartSidebarProps {
   isOpen: boolean;
   onClose: () => void;
   cartItems: CartItem[];
-  onUpdateQuantity: (productId: string, quantity: number) => void;
+  onChangeQuantity: (productId: string, delta: number) => void;
   onRemoveItem: (productId: string) => void;
   onClearCart: () => void;
   cartTotal: number;
@@ -24,7 +24,7 @@ export default function CartSidebar({
   isOpen,
   onClose,
   cartItems,
-  onUpdateQuantity,
+  onChangeQuantity,
   onRemoveItem,
   onClearCart,
   cartTotal,
@@ -83,7 +83,7 @@ export default function CartSidebar({
         <div className="mt-6 space-y-4 max-h-[60vh] overflow-y-auto">
           {cartItems.map((item) => (
             <div
-              key={item.product._id}
+              key={item.product.id}
               className="flex items-center space-x-4 bg-gray-50 p-4 rounded-lg"
             >
               <img
@@ -113,13 +113,7 @@ export default function CartSidebar({
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => {
-                        if (item.quantity > 1)
-                          onUpdateQuantity(
-                            item.product._id!,
-                            item.quantity - 1
-                          );
-                      }}
+                      onClick={() => onChangeQuantity(item.product.id, -1)}
                       className="h-8 w-8 p-0"
                       disabled={item.quantity <= 1} // Prevent going below 1
                     >
@@ -131,9 +125,7 @@ export default function CartSidebar({
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() =>
-                        onUpdateQuantity(item.product._id!, item.quantity + 1)
-                      }
+                      onClick={() => onChangeQuantity(item.product.id, 1)}
                       className="h-8 w-8 p-0"
                     >
                       <Plus size={12} />
@@ -145,7 +137,7 @@ export default function CartSidebar({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => onRemoveItem(item.product._id!)}
+                onClick={() => onRemoveItem(item.product.id)}
                 className="text-red-500 hover:text-red-700 hover:bg-red-50 h-8 w-8 p-0"
               >
                 <X size={16} />

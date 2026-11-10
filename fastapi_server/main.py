@@ -14,7 +14,6 @@ from models import Product, PaginatedProducts
 from storage import storage
 from fastapi.middleware.cors import CORSMiddleware
 from chat import router as chat_router
-from cart import router as cart_router
 from fastapi.responses import FileResponse
 
 app = FastAPI()
@@ -48,8 +47,6 @@ def favicon():
     return FileResponse(BASE_DIR / "favicon.ico", media_type="image/x-icon")
 
 app.include_router(chat_router)
-
-app.include_router(cart_router)
 
 @app.get("/api/products", response_model=PaginatedProducts)
 def get_products(

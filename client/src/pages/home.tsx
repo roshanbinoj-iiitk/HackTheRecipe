@@ -76,7 +76,7 @@ export default function Home() {
     cartItems,
     addToCart,
     removeFromCart,
-    updateQuantity,
+    changeQuantity,
     clearCart,
     getCartTotal,
     getCartCount,
@@ -688,7 +688,7 @@ export default function Home() {
         isOpen={isCartOpen}
         onClose={() => setIsCartOpen(false)}
         cartItems={cartItems}
-        onUpdateQuantity={updateQuantity}
+        onChangeQuantity={changeQuantity}
         onRemoveItem={removeFromCart}
         onClearCart={clearCart}
         cartTotal={getCartTotal()}

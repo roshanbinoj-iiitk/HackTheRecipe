@@ -17,12 +17,12 @@ This is a full-stack e-commerce product catalog built with React (frontend) and 
 ## Features
 
 - 💬 **Chat**: AI-powered recipe assistant for grocery list generation
-- 🛒 **Shopping Cart**: Add/remove items, adjust quantities, persistent storage
+- 🛒 **Shopping Cart**: Add/remove items and adjust quantities. The cart is saved in your browser (`localStorage`), so each browser has its own cart and it survives reloads
 - 🔍 **Search**: Real-time product search by name, brand, or category
 - 🏷️ **Filtering**: Category-based filtering and price sorting
 - 📱 **Responsive**: Mobile-first design with Tailwind CSS
 - 🎨 **Walmart Theme**: Blue/yellow branding with modern UI
-- 💾 **Data Persistence**: Local storage for cart, in-
+- 💾 **Data Persistence**: Cart in `localStorage`; product catalogue in SQLite
 
 ## Tech Stack
 
@@ -100,7 +100,7 @@ Tests use fakes for Gemini and Redis, so they need no API keys or network.
 │   │   └── lib/            # Utilities
 ├── fastapi_server/         # FastAPI backend (Python)
 │   ├── main.py             # API entry point
-│   ├── cart.py, chat.py    # Backend modules
+│   ├── chat.py             # Ingredient extraction and product matching
 │   ├── models.py           # Data models
 │   ├── storage.py          # Data management
 │   ├── products.db         # (optional) SQLite DB
@@ -141,10 +141,9 @@ Edit `client/src/index.css` to customize colors:
 - `GET /api/products/search?q={query}` — Paginated search results. Query params: `page`, `page_size`, `sort`.
 - `GET /api/products/category/{category}` — Paginated category results. Query params: `page`, `page_size`, `sort`.
 - `GET /api/products/categories` — Distinct product categories.
-- `POST /api/cart` — Adds an item to the shopping cart.
-- `GET /api/cart` — Retrieves all items in the cart.
-- `PUT /api/cart` — Updates quantity of an item in the cart.
-- `POST /api/chat` — Sends a message to the AI assistant for recipe
+- `POST /api/chat` — Sends a dish name to the AI assistant and returns its ingredients, each with matching products.
+
+The cart has no API: it is stored in the browser.
 
 ## Deployment
 
