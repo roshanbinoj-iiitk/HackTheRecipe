@@ -19,7 +19,7 @@ from preprocess import (
     token_rarity,
 )
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 router = APIRouter(prefix="/api/chat", tags=["Chat"])
 
@@ -119,14 +119,13 @@ def get_all_products():
         return _PRODUCTS_CACHE
     products = []
     normalized_names = set()
-    csv_path = Path(__file__).parent / "bigbasket_products.csv"
-    if not csv_path.exists():
-        # Fallback to same folder as chat.py
-        csv_path = Path(__file__).parent / "bigbasket_products.csv"
+    csv_path = Path(__file__).resolve().parent / "bigbasket_products.csv"
     with open(csv_path, newline='', encoding='utf-8') as csvfile:
         reader = csv.DictReader(csvfile)
         for row in reader:
             product_name = (row.get("ProductName") or "").strip()
+            if not product_name:
+                continue
             brand_name = (row.get("Brand") or "").strip()
             category_name = (row.get("Category") or "").strip()
             sub_category_name = (row.get("SubCategory") or "").strip()

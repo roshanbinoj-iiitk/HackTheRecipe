@@ -9,6 +9,9 @@ from typing import List
 
 from models import ProductDB, Base
 
+BASE_DIR = Path(__file__).resolve().parent
+CSV_PATH = BASE_DIR / "bigbasket_products.csv"
+
 def _get_database_url() -> str:
     db_dir = Path(os.environ.get("DB_DIR", "/tmp/fastapi"))
     db_dir.mkdir(parents=True, exist_ok=True)
@@ -46,12 +49,12 @@ class DBStorage:
             # Only load if table is empty
             if session.query(ProductDB).first():
                 return
-            with open('bigbasket_products.csv', newline='', encoding='utf-8') as csvfile:
+            with open(CSV_PATH, newline='', encoding='utf-8') as csvfile:
                 reader = csv.DictReader(csvfile)
                 products = [
                     ProductDB(
                         id=row['ProductID'],
-                        productName=row['ProductName'],
+                        productName=row['ProductName'].strip(),
                         brand=row['Brand'],
                         price=row['Price'],
                         discountPrice=row['DiscountPrice'],
@@ -61,11 +64,13 @@ class DBStorage:
                         absoluteUrl=row['Absolute_Url'],
                     )
                     for row in reader
+                    # Skip rows without a product name; they render as blank cards.
+                    if (row.get('ProductName') or '').strip()
                 ]
-                session.bulk_save_objects(products)
-                session.commit()
-        except Exception as e:
-            print("Error loading CSV:", e)
+            if not products:
+                raise RuntimeError(f"No products loaded from {CSV_PATH}")
+            session.bulk_save_objects(products)
+            session.commit()
         finally:
             session.close()
 

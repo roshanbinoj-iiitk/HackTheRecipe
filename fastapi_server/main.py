@@ -1,4 +1,13 @@
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent
+# Load .env before importing storage so DB_DIR (and friends) are respected
+# regardless of the directory the server is started from.
+load_dotenv(BASE_DIR / ".env")
+
 from fastapi import FastAPI, HTTPException, Query
 from typing import List
 from models import Product, PaginatedProducts
@@ -36,8 +45,7 @@ def root():
 
 @app.get("/favicon.ico")
 def favicon():
-    # Optionally, serve a favicon file if you have one
-    return FileResponse("favicon.ico", media_type="image/x-icon")
+    return FileResponse(BASE_DIR / "favicon.ico", media_type="image/x-icon")
 
 app.include_router(chat_router)
 

@@ -27,7 +27,7 @@ This is a full-stack e-commerce product catalog built with React (frontend) and 
 ## Tech Stack
 
 - **Frontend**: React 18, TypeScript, Vite, Tailwind CSS
-- **Backend**: FastAPI (Python 3.10)
+- **Backend**: FastAPI (Python 3.12)
 - **UI Components**: Shadcn/ui (Radix UI primitives)
 - **State Management**: TanStack Query, React hooks
 - **Styling**: Tailwind CSS with custom Walmart theme
@@ -36,72 +36,58 @@ This is a full-stack e-commerce product catalog built with React (frontend) and 
 
 ### Prerequisites
 
-- Node.js 18+
-- npm or yarn
+- Node.js **20.11+** (Vite config uses `import.meta.dirname`)
+- Python **3.12** (the tested version)
 
-### Installation
+### Frontend (React)
 
-#### Frontend (React)
+Run these from the **repo root** (that is where `package.json` lives):
 
-1. **Navigate to the client directory and install dependencies**
+```bash
+npm install
+npm run dev
+```
 
-   ```bash
-   cd client
-   npm install
-   ```
+The frontend is served at `http://localhost:5173`. Copy `.env.example` to `.env` if your backend is not on `http://localhost:8000`.
 
-2. **Start the React development server**
-   ```bash
-   npm run dev
-   ```
-   The frontend will be available at `http://localhost:5173`
+### Backend (FastAPI)
 
----
+From the repo root:
 
-#### Backend (FastAPI)
+```bash
+python -m venv fastapi_server/venv
+```
 
-1. **Return to the project root and set up Python environment**
+```bash
+fastapi_server/venv/bin/pip install -r fastapi_server/requirements.txt
+```
 
-   Using Conda:
+```bash
+cp fastapi_server/.env.example fastapi_server/.env   # then fill in GEMINI_API_KEY etc.
+```
 
-   ```bash
-   cd ..
-   conda create -p venv python=3.10 -y
-   conda activate ./venv
-   pip install -r requirements.txt
-   ```
+```bash
+cd fastapi_server && venv/bin/uvicorn main:app --reload --port 8000
+```
 
-   **Alternative using Python venv:**
+To start it from the repo root instead, pass `--app-dir fastapi_server` (the modules use flat imports):
 
-   ```bash
-   cd ..
-   python -m venv venv
-   # On Linux/macOS:
-   source venv/bin/activate
-   # On Windows:
-   venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
+```bash
+fastapi_server/venv/bin/uvicorn main:app --app-dir fastapi_server --reload --port 8000
+```
 
-2. **Set up Gemini API key**
+The API is served at `http://localhost:8000`. On Windows use `fastapi_server\venv\Scripts\` instead of `fastapi_server/venv/bin/`.
 
-   - Create a `.env` file in the `fastapi_server` directory with:
-     ```
-     GEMINI_API_KEY=your-gemini-api-key
-     ```
+**Reseeding the catalogue:** the CSV is only loaded into an empty table. Delete `$DB_DIR/products.db` (default `/tmp/fastapi/products.db`) and restart to reload it. The server refuses to start if the CSV is missing or yields no products.
 
-3. **Start the FastAPI backend**
-   ```bash
-   cd fastapi_server
-   uvicorn main:app --reload
-   ```
-   The API will be available at `http://localhost:8000`
+### Tests
 
----
+```bash
+fastapi_server/venv/bin/pip install -r fastapi_server/requirements-dev.txt
+cd fastapi_server && venv/bin/python -m pytest -q
+```
 
-#### Access the App
-
-- Open your browser and navigate to `http://localhost:5173` to use
+Tests use fakes for Gemini and Redis, so they need no API keys or network.
 
 ## Project Structure
 
@@ -135,7 +121,7 @@ This is a full-stack e-commerce product catalog built with React (frontend) and 
 1. Place your product CSV file in the `attached_assets/` directory.
 2. Make sure your CSV columns are: ProductID, ProductName, Brand, Price, DiscountPrice, Image_Url, Category, SubCategory, Absolute_Url.
 3. Update the filename in the backend config or replace `bigbasket_products.csv` with your file.
-4. Delete products.db and restart the backend server to load the new product data.
+4. Delete `$DB_DIR/products.db` and restart the backend server to load the new product data.
 
 ### Theming
 
