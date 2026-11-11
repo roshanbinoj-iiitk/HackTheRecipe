@@ -4,6 +4,42 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import type { IngredientMatch, Product } from "@/types";
 
+export const MAX_MESSAGE_LENGTH = 200;
+const GENERIC_ERROR = "Sorry, I couldn't process your request.";
+
+// Turn a failed /api/chat response into a message for the chat window.
+// FastAPI sends `detail` as a string for HTTPException and as a list of
+// validation errors for 422; the body may also not be JSON at all.
+function describeChatError(
+  status: number,
+  body: unknown,
+  rawText: string,
+  retryAfter: string | null
+): string {
+  if (status === 429) {
+    const seconds = Number(retryAfter);
+    return Number.isFinite(seconds) && seconds > 0
+      ? `Too many requests. Please wait ${Math.ceil(seconds)} seconds and try again.`
+      : "Too many requests. Please wait a minute and try again.";
+  }
+  const detail =
+    body && typeof body === "object" && "detail" in body
+      ? (body as { detail: unknown }).detail
+      : undefined;
+  if (Array.isArray(detail)) {
+    const first = detail[0] as { msg?: unknown } | undefined;
+    if (status === 422) {
+      return `Please enter a dish name of 1 to ${MAX_MESSAGE_LENGTH} characters.`;
+    }
+    if (typeof first?.msg === "string") return first.msg;
+  }
+  if (typeof detail === "string" && detail) return detail;
+  if (rawText && rawText.length < 200 && !rawText.trimStart().startsWith("<")) {
+    return rawText;
+  }
+  return GENERIC_ERROR;
+}
+
 interface ChatWindowProps {
   onClose: () => void;
   addToCart?: (product: Product, quantity?: number) => void; // Now expects full product
@@ -62,26 +98,38 @@ export default function ChatWindow({
       setLoading(true);
 
       try {
-        const res = await fetch(`${API_BASE}/api/chat`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message }),
-        });
+        let res: Response;
+        try {
+          res = await fetch(`${API_BASE}/api/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message }),
+          });
+        } catch {
+          throw new Error("Couldn't reach the server. Please check your connection and try again.");
+        }
 
-        let data;
-        let errorMessage = "Sorry, I couldn't process your request.";
+        // Read the body once; it may not be JSON (e.g. a proxy error page).
+        const rawText = await res.text();
+        let data: any = null;
+        try {
+          data = rawText ? JSON.parse(rawText) : null;
+        } catch {
+          data = null;
+        }
 
-        if (res.ok) {
-          data = await res.json();
-        } else {
-          // Try to extract error message from backend
-          try {
-            const errData = await res.json();
-            errorMessage = errData.detail || errorMessage;
-          } catch {
-            errorMessage = (await res.text()) || errorMessage;
-          }
-          throw new Error(errorMessage);
+        if (!res.ok) {
+          throw new Error(
+            describeChatError(
+              res.status,
+              data,
+              rawText,
+              res.headers.get("Retry-After")
+            )
+          );
+        }
+        if (!data || typeof data !== "object") {
+          throw new Error(GENERIC_ERROR);
         }
 
         // If backend returns ingredients for confirmation
@@ -103,9 +151,7 @@ export default function ChatWindow({
         }
       } catch (err) {
         const errorMessage =
-          err instanceof Error
-            ? err.message
-            : "Sorry, I couldn't process your request.";
+          err instanceof Error && err.message ? err.message : GENERIC_ERROR;
         setMessages((prev) => [...prev, { sender: "ai", text: errorMessage }]);
         setTimeout(() => {
           setMessages((prev) => [
@@ -456,6 +502,7 @@ export default function ChatWindow({
           type="text"
           className="flex-1 border rounded px-2 py-1 text-sm"
           placeholder="Type your message..."
+          maxLength={MAX_MESSAGE_LENGTH}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handleSend()}

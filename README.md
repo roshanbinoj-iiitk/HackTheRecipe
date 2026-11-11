@@ -147,6 +147,14 @@ Edit `client/src/index.css` to customize colors:
 
 The cart has no API: it is stored in the browser.
 
+### Chat limits
+
+- Messages are trimmed and must be 1–200 characters; anything else gets `422` before the model is called.
+- `POST /api/chat` is rate-limited per client IP to `CHAT_RATE_LIMIT` requests per minute (default 10), using a fixed one-minute window in Redis. Over the limit the API returns `429` with a `Retry-After` header.
+- The limit only applies while Redis is reachable. If Redis is down or not configured the limiter fails open (requests are allowed and a warning is logged), so a cache outage does not take the chat down.
+- Behind a proxy such as Vercel, set `TRUST_PROXY=1` so the client IP is read from `X-Forwarded-For`. Leave it off otherwise, or clients could spoof that header.
+- Non-food requests return `400`; a failed or malformed model response returns `502`.
+
 ## Deployment
 
 ### Local Production

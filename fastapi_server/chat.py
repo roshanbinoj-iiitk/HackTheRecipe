@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field, ValidationError
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field, ValidationError, field_validator
 import os
 import logging
+import time
 from typing import Literal
 from dotenv import load_dotenv
 from pathlib import Path
@@ -11,6 +12,8 @@ from difflib import get_close_matches
 import csv
 from collections import Counter
 from redis import Redis
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 from preprocess import (
     simple_tokenize,
     normalize_text,
@@ -26,8 +29,18 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/chat", tags=["Chat"])
 
+MAX_MESSAGE_LENGTH = 200
+
+
 class ChatRequest(BaseModel):
-    message: str
+    # Blank and over-long messages are rejected (422) before the model is
+    # called; this also bounds the length of the Redis cache key.
+    message: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def _strip(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 class ProductMatch(BaseModel):
     id: str
@@ -66,6 +79,22 @@ _REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "")
 _REDIS_SSL = os.getenv("REDIS_SSL", "true").strip().lower() in ("1", "true", "yes")
 
 
+def _env_int(name, default):
+    try:
+        value = int(os.getenv(name, "").strip())
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+# Per-IP fixed-window rate limit for POST /api/chat (requests per minute).
+_CHAT_RATE_LIMIT = _env_int("CHAT_RATE_LIMIT", 10)
+_RATE_WINDOW_SECONDS = 60
+# Only trust X-Forwarded-For behind a proxy that sets it (e.g. Vercel);
+# otherwise any client could pick its own rate-limit bucket.
+_TRUST_PROXY = os.getenv("TRUST_PROXY", "").strip().lower() in ("1", "true", "yes")
+
+
 _DEFAULT_CACHE_TTL = 7 * 24 * 60 * 60   # 604800 s
 _MAX_CACHE_TTL = 30 * 24 * 60 * 60
 
@@ -96,14 +125,23 @@ def get_redis_client():
     if "://" not in url:
         scheme = "rediss" if _REDIS_SSL else "redis"
         url = f"{scheme}://{url}"
-    _REDIS_CLIENT = Redis.from_url(
+    _REDIS_CLIENT = make_redis_client(url, _REDIS_PASSWORD)
+    return _REDIS_CLIENT
+
+
+def make_redis_client(url, password=None):
+    """Redis client with 1 s timeouts and a single immediate retry (for
+    pooled connections the server closed while idle). redis-py's default
+    exponential backoff would stall every request for seconds during an
+    outage; this keeps the fail-open path fast."""
+    return Redis.from_url(
         url,
-        password=_REDIS_PASSWORD or None,
+        password=password or None,
         decode_responses=True,
         socket_connect_timeout=1,
         socket_timeout=1,
+        retry=Retry(NoBackoff(), 1),
     )
-    return _REDIS_CLIENT
 
 
 _PROMPT = ChatPromptTemplate.from_messages([
@@ -487,7 +525,49 @@ def extract_ingredients(message):
     return result
 
 
-@router.post("", response_model=ChatResponse)
+def _now():
+    return time.time()
+
+
+def client_ip(request: Request) -> str:
+    if _TRUST_PROXY:
+        forwarded = request.headers.get("x-forwarded-for", "")
+        first = forwarded.split(",")[0].strip()
+        if first:
+            return first
+    return request.client.host if request.client else "unknown"
+
+
+def rate_limit_chat(request: Request):
+    """FastAPI dependency: fixed one-minute window per client IP in Redis.
+
+    Fails open: if Redis is not configured or unreachable the request is
+    allowed (and a warning logged), so an outage of the cache does not take
+    the chat down with it."""
+    client = get_redis_client()
+    if client is None:
+        return
+    now = _now()
+    window = int(now // _RATE_WINDOW_SECONDS)
+    key = f"rl:chat:{client_ip(request)}:{window}"
+    try:
+        pipe = client.pipeline()
+        pipe.incr(key)
+        pipe.expire(key, _RATE_WINDOW_SECONDS)
+        count, _ = pipe.execute()
+    except Exception as exc:
+        logger.warning("Rate limiter unavailable, allowing request: %s", exc)
+        return
+    if count > _CHAT_RATE_LIMIT:
+        retry_after = max(1, _RATE_WINDOW_SECONDS - int(now % _RATE_WINDOW_SECONDS))
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please wait a minute and try again.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+@router.post("", response_model=ChatResponse, dependencies=[Depends(rate_limit_chat)])
 def chat_endpoint(request: ChatRequest):
     result = extract_ingredients(request.message)
     if result.kind == "non_food":

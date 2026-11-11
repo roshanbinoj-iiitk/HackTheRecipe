@@ -37,6 +37,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Lets the chat window read how long to wait after a 429.
+    expose_headers=["Retry-After"],
 )
 @app.get("/")
 def root():
