@@ -156,6 +156,18 @@ The cart has no API: it is stored in the browser.
 - Product matching runs on every request, cached or not, so the cache shortens the ingredient-extraction step, not the whole request.
 - Benchmark: `cd fastapi_server && venv/bin/python scripts/bench_cache.py --out ../docs/benchmarks/cache.txt` (real Gemini and Redis; use `--redis fake --llm fake` for a no-network smoke test).
 
+### Ranking benchmark
+
+`fastapi_server/tests/ranking_benchmark.json` holds 50 ingredient queries (staples, Indian spice names, known hard cases and rarer items), each with the product IDs that count as a correct purchase and the rule used to label them. The labels are derived from the rules in `scripts/label_ranking.py`.
+
+```bash
+cd fastapi_server
+venv/bin/python scripts/eval_ranking.py                  # top-1, top-3, MRR@8 and the misses
+venv/bin/python scripts/eval_ranking.py --label NAME     # also save tests/ranking_results_NAME.txt
+```
+
+`pytest` fails if top-3 accuracy drops below the last recorded value (`min_top3_accuracy`). One query (star anise) has no matching product in the catalogue and is kept so the query list stays as originally fixed.
+
 ### Chat limits
 
 - Messages are trimmed and must be 1–200 characters; anything else gets `422` before the model is called.
