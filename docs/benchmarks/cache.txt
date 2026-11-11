@@ -1,0 +1,42 @@
+HackTheRecipe ingredient-cache benchmark
+date (UTC):  2026-11-12 06:33
+python:      3.12.15 on Linux
+redis:       remote Redis from REDIS_URL (host not recorded)
+llm:         Gemini gemini-3.1-flash-lite
+cache TTL:   604800 s
+dishes:      20
+
+redis warm-up (connect + PING): 1886 ms, ok=True
+redis PING round trip                  n=20  median=    302.2 ms  p95=    396.6 ms  min=   255.7  max=   508.1
+catalogue load (once per process, excluded below): 377 ms
+
+Ingredient extraction step
+miss (LLM + validate + SET)            n=20  median=   2517.6 ms  p95=   5225.6 ms  min=  1406.5  max=  7316.0
+hit (GETEX + validate)                 n=20  median=    374.4 ms  p95=    553.4 ms  min=   265.5  max=   659.0
+hit, old path (GET + EXPIRE + validate) n=20  median=    732.8 ms  p95=   1024.2 ms  min=   542.7  max=  1025.0
+median reduction: 2518 ms -> 374.4 ms (85.1% lower)
+LLM calls: pass 1 = 20, pass 2 = 0
+
+Full POST /api/chat (rate-limit check + extraction + product matching)
+miss                                   n=20  median=   3738.7 ms  p95=  18693.7 ms  min=  2804.6  max= 20331.3
+hit                                    n=20  median=   1854.9 ms  p95=   3401.0 ms  min=  1061.4  max=  3707.1
+LLM calls: pass 1 = 20, pass 2 = 2
+status codes: {200: 38, 502: 2}
+ingredients per dish: median 13.0, range 4-23
+Note: product matching runs on every request, cached or not, so a full
+repeat request is dominated by matching time, not by the cache.
+
+Notes on this run
+- Setup: backend on a local Linux machine; Redis is the existing remote
+  Redis Cloud database (about 300 ms per command from here). It has NOT
+  been moved next to the backend yet, so these hit timings are dominated
+  by network round trips. Re-run after creating Redis in the backend's
+  region; the "under 15 ms" figure must not be quoted from this run.
+- During the full-request miss pass, Gemini returned 504
+  DEADLINE_EXCEEDED for 2 of the 20 dishes (the 20 s request timeout).
+  Those requests returned 502 and nothing was cached, so pass 2 re-asked
+  Gemini for exactly those 2 dishes. The extraction-step passes above
+  (20 calls, then 0) were unaffected.
+- The full-request miss p95/max include those two ~20 s timeouts.
+- GETEX vs the old GET + EXPIRE read: 374 ms vs 733 ms median, i.e. one
+  network round trip instead of two.

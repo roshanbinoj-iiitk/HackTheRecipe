@@ -8,15 +8,23 @@ BASE_DIR = Path(__file__).resolve().parent
 # regardless of the directory the server is started from.
 load_dotenv(BASE_DIR / ".env")
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Query
 from typing import List
 from models import Product, PaginatedProducts
 from storage import storage
 from fastapi.middleware.cors import CORSMiddleware
-from chat import router as chat_router
+from chat import router as chat_router, warm_up_redis
 from fastapi.responses import FileResponse
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    warm_up_redis()
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 # ✅ Updated CORS: allow only configured frontend origins
 raw_origins = os.getenv("ALLOWED_ORIGINS", "")

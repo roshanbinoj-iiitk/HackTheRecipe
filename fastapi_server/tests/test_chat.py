@@ -162,3 +162,35 @@ def test_works_without_redis(monkeypatch, use_chain):
 def test_cache_ttl_defaults(monkeypatch, value, expected):
     monkeypatch.setenv("INGREDIENT_CACHE_TTL", value)
     assert chat._get_cache_ttl_seconds() == expected
+
+
+def test_cache_read_is_one_round_trip_and_refreshes_ttl(redis_client, monkeypatch):
+    key = "ingredients:v2:khichdi"
+    redis_client.set(key, food("rice", "moong dal").model_dump_json(), ex=100)
+    commands = []
+    real_execute = redis_client.execute_command
+
+    def counting_execute(*args, **kwargs):
+        commands.append(args[0])
+        return real_execute(*args, **kwargs)
+
+    monkeypatch.setattr(redis_client, "execute_command", counting_execute)
+    result = chat.get_cached_ingredients("khichdi")
+    assert result.ingredients == ["rice", "moong dal"]
+    assert commands == ["GETEX"]
+    assert redis_client.ttl(key) > 100
+
+
+def test_redis_is_warmed_up_at_startup(monkeypatch):
+    fake = fakeredis.FakeRedis(decode_responses=True)
+    pings = []
+    monkeypatch.setattr(fake, "ping", lambda: pings.append(1) or True)
+    monkeypatch.setattr(chat, "_REDIS_CLIENT", fake)
+    with TestClient(main.app):  # runs the lifespan hook
+        pass
+    assert pings == [1]
+
+
+def test_warm_up_tolerates_redis_outage(monkeypatch):
+    monkeypatch.setattr(chat, "_REDIS_CLIENT", chat.make_redis_client("redis://127.0.0.1:1"))
+    assert chat.warm_up_redis() is False

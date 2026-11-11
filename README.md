@@ -147,6 +147,15 @@ Edit `client/src/index.css` to customize colors:
 
 The cart has no API: it is stored in the browser.
 
+### Ingredient cache
+
+- Ingredient lists from Gemini are cached in Redis under `ingredients:v2:<message>` as JSON validated against the `IngredientResult` schema, and re-validated on every read (invalid entries are deleted and refetched). Non-food answers are cached too.
+- Reads use a single `GETEX` round trip, which also refreshes the TTL (needs Redis 6.2+). The TTL is `INGREDIENT_CACHE_TTL` seconds, defaulting to 7 days (604800) when unset or above 30 days.
+- The Redis connection is opened at startup so the first user request does not pay for it.
+- Put Redis in the same region as the backend. Every cache read, cache write and rate-limit check is a network round trip; `docs/benchmarks/cache.txt` shows what that costs with a distant Redis.
+- Product matching runs on every request, cached or not, so the cache shortens the ingredient-extraction step, not the whole request.
+- Benchmark: `cd fastapi_server && venv/bin/python scripts/bench_cache.py --out ../docs/benchmarks/cache.txt` (real Gemini and Redis; use `--redis fake --llm fake` for a no-network smoke test).
+
 ### Chat limits
 
 - Messages are trimmed and must be 1–200 characters; anything else gets `422` before the model is called.

@@ -129,6 +129,20 @@ def get_redis_client():
     return _REDIS_CLIENT
 
 
+def warm_up_redis():
+    """Open the Redis connection before the first request. The first
+    connection to a remote TLS Redis can take seconds; paying that at
+    startup keeps it off the first user's request."""
+    client = get_redis_client()
+    if client is None:
+        return False
+    try:
+        return bool(client.ping())
+    except Exception as exc:
+        logger.warning("Redis warm-up failed: %s", exc)
+        return False
+
+
 def make_redis_client(url, password=None):
     """Redis client with 1 s timeouts and a single immediate retry (for
     pooled connections the server closed while idle). redis-py's default
@@ -472,10 +486,11 @@ def get_cached_ingredients(normalized_message):
         return None
     key = _cache_key(normalized_message)
     try:
-        cached = client.get(key)
+        # GETEX reads the value and refreshes its TTL in one round trip
+        # (Redis 6.2+), instead of GET followed by EXPIRE.
+        cached = client.getex(key, ex=_CACHE_TTL_SECONDS)
         if cached is None:
             return None
-        client.expire(key, _CACHE_TTL_SECONDS)
     except Exception as exc:
         logger.warning("Redis read failed for %s: %s", key, exc)
         return None
