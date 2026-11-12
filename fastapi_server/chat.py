@@ -68,7 +68,7 @@ class IngredientResult(BaseModel):
 
 _PRODUCTS_CACHE = None
 _TOKEN_FREQ = None
-_MAX_TOKEN_FREQ = 1
+_N_DOCS = 0
 _NORMALIZED_NAMES = None
 
 _REDIS_CLIENT = None
@@ -210,7 +210,7 @@ def clean_result(result):
 def get_all_products():
     global _PRODUCTS_CACHE
     global _TOKEN_FREQ
-    global _MAX_TOKEN_FREQ
+    global _N_DOCS
     global _NORMALIZED_NAMES
     if _PRODUCTS_CACHE is not None:
         return _PRODUCTS_CACHE
@@ -257,7 +257,7 @@ def get_all_products():
                 "brandTokenSet": brand_token_set,
             })
     _PRODUCTS_CACHE = products
-    _TOKEN_FREQ, _MAX_TOKEN_FREQ = get_token_frequency(products)
+    _TOKEN_FREQ, _N_DOCS = get_token_frequency(products)
     _NORMALIZED_NAMES = list(normalized_names)
     return products
 
@@ -349,6 +349,14 @@ _FOOD_COLOR_BAD_PHRASES = [
 
 _FOOD_COLOR_TERMS = ['food colour', 'food color', 'edible colour', 'edible color']
 
+# Multipliers for the IDF rarity bonus on name and brand token overlaps.
+# They were 15 and 10 with the old linear weight. Normalised IDF is lower on
+# average (0.605 vs 0.865 per name-token occurrence in this catalogue), so
+# both are scaled by that ratio (x1.43) to keep the bonus on the same scale
+# relative to the fixed category and keyword adjustments.
+_NAME_RARITY_WEIGHT = 21
+_BRAND_RARITY_WEIGHT = 14
+
 def calculate_text_similarity(text1, text2):
     tokens1 = set(simple_tokenize(text1))
     tokens2 = set(simple_tokenize(text2))
@@ -388,7 +396,7 @@ def smart_ingredient_matching(ingredient, products):
 
     scored_matches = []
     token_freq = _TOKEN_FREQ or Counter()
-    max_freq = _MAX_TOKEN_FREQ or 1
+    n_docs = _N_DOCS
 
     for product in products:
         product_name = product.get("productNameLower") or product["productName"].strip().lower()
@@ -425,13 +433,13 @@ def smart_ingredient_matching(ingredient, products):
 
             overlap = set(variation_tokens).intersection(name_token_set)
             if overlap:
-                rarity_bonus = sum(token_rarity(t, token_freq, max_freq) for t in overlap) * 15
+                rarity_bonus = sum(token_rarity(t, token_freq, n_docs) for t in overlap) * _NAME_RARITY_WEIGHT
                 score = max(score, 70 + rarity_bonus)
                 matched_variation = variation_norm
 
             overlap_brand = set(variation_tokens).intersection(brand_token_set)
             if overlap_brand:
-                rarity_bonus = sum(token_rarity(t, token_freq, max_freq) for t in overlap_brand) * 10
+                rarity_bonus = sum(token_rarity(t, token_freq, n_docs) for t in overlap_brand) * _BRAND_RARITY_WEIGHT
                 score = max(score, 50 + rarity_bonus)
                 matched_variation = variation_norm
 

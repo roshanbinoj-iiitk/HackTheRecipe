@@ -1,3 +1,4 @@
+import math
 import re
 from collections import Counter
 from difflib import get_close_matches
@@ -44,15 +45,20 @@ def resolve_ingredient_key_from_lookup(norm_ingredient, variant_to_key, synonym_
 
 
 def get_token_frequency(products, token_key="nameTokens"):
-    counter = Counter()
+    """Document frequency of each token (how many products contain it)
+    and the number of products N."""
+    df = Counter()
     for product in products:
-        counter.update(product.get(token_key, []))
-    max_freq = max(counter.values()) if counter else 1
-    return counter, max_freq
+        df.update(set(product.get(token_key, [])))
+    return df, len(products)
 
 
-def token_rarity(token, token_freq, max_freq):
-    if not token_freq or not max_freq:
+def token_rarity(token, df, n_docs):
+    """Smoothed IDF, log((N+1)/(df+1)) + 1, divided by its maximum
+    (log(N+1) + 1) so it stays in (0, 1] and the existing score weights
+    still apply. Rare tokens score higher; a token never seen in the
+    catalogue gets the highest weight."""
+    if not df or not n_docs:
         return 0
-    freq = token_freq.get(token, max_freq)
-    return (max_freq - freq) / max_freq
+    idf = math.log((n_docs + 1) / (df.get(token, 0) + 1)) + 1
+    return idf / (math.log(n_docs + 1) + 1)
