@@ -10,7 +10,8 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
 from difflib import get_close_matches
 import csv
-from collections import Counter
+from bisect import bisect_left
+from collections import Counter, defaultdict
 from redis import Redis
 from redis.backoff import NoBackoff
 from redis.retry import Retry
@@ -70,6 +71,10 @@ _PRODUCTS_CACHE = None
 _TOKEN_FREQ = None
 _N_DOCS = 0
 _NORMALIZED_NAMES = None
+# Inverted indexes over _PRODUCTS_CACHE, built once at load.
+_NAME_INDEX = None          # name token -> product positions
+_BRAND_INDEX = None         # brand token -> product positions
+_SORTED_NAME_TOKENS = None  # distinct name tokens, sorted for prefix lookups
 
 _REDIS_CLIENT = None
 _CHAIN = None
@@ -207,59 +212,106 @@ def clean_result(result):
         return IngredientResult(kind="non_food", ingredients=[])
     return IngredientResult(kind="food", ingredients=cleaned)
 
-def get_all_products():
-    global _PRODUCTS_CACHE
-    global _TOKEN_FREQ
-    global _N_DOCS
-    global _NORMALIZED_NAMES
-    if _PRODUCTS_CACHE is not None:
-        return _PRODUCTS_CACHE
-    products = []
-    normalized_names = set()
-    csv_path = Path(__file__).resolve().parent / "bigbasket_products.csv"
-    with open(csv_path, newline='', encoding='utf-8') as csvfile:
-        reader = csv.DictReader(csvfile)
-        for row in reader:
-            product_name = (row.get("ProductName") or "").strip()
-            if not product_name:
-                continue
-            brand_name = (row.get("Brand") or "").strip()
-            category_name = (row.get("Category") or "").strip()
-            sub_category_name = (row.get("SubCategory") or "").strip()
-            name_tokens = simple_tokenize(product_name)
-            brand_tokens = simple_tokenize(brand_name)
-            normalized_name = " ".join(name_tokens) or normalize_text(product_name)
-            normalized_brand = " ".join(brand_tokens)
-            normalized_full = f"{normalized_name} {normalized_brand}".strip()
-            name_token_set = set(name_tokens)
-            brand_token_set = set(brand_tokens)
-            normalized_names.add(normalized_name)
-            products.append({
-                "id": row["ProductID"],
-                "productName": product_name,
-                "price": row["Price"],
-                "discountPrice": row["DiscountPrice"],
-                "brand": brand_name,
-                "imageUrl": row["Image_Url"],
-                "category": category_name,
-                "subCategory": sub_category_name,
-                "categoryLower": category_name.lower(),
-                "subCategoryLower": sub_category_name.lower(),
-                "absoluteUrl": row["Absolute_Url"],
-                "productNameLower": product_name.lower(),
-                "brandLower": brand_name.lower(),
-                "normalizedName": normalized_name,
-                "normalizedBrand": normalized_brand,
-                "normalizedFull": normalized_full,
-                "nameTokens": name_tokens,
-                "brandTokens": brand_tokens,
-                "nameTokenSet": name_token_set,
-                "brandTokenSet": brand_token_set,
-            })
+def product_from_row(row):
+    """Build the in-memory product record (with precomputed tokens) from a
+    CSV row, or return None for rows without a product name."""
+    product_name = (row.get("ProductName") or "").strip()
+    if not product_name:
+        return None
+    brand_name = (row.get("Brand") or "").strip()
+    category_name = (row.get("Category") or "").strip()
+    sub_category_name = (row.get("SubCategory") or "").strip()
+    name_tokens = simple_tokenize(product_name)
+    brand_tokens = simple_tokenize(brand_name)
+    normalized_name = " ".join(name_tokens) or normalize_text(product_name)
+    normalized_brand = " ".join(brand_tokens)
+    return {
+        "id": row["ProductID"],
+        "productName": product_name,
+        "price": row["Price"],
+        "discountPrice": row["DiscountPrice"],
+        "brand": brand_name,
+        "imageUrl": row["Image_Url"],
+        "category": category_name,
+        "subCategory": sub_category_name,
+        "categoryLower": category_name.lower(),
+        "subCategoryLower": sub_category_name.lower(),
+        "absoluteUrl": row["Absolute_Url"],
+        "productNameLower": product_name.lower(),
+        "brandLower": brand_name.lower(),
+        "normalizedName": normalized_name,
+        "normalizedBrand": normalized_brand,
+        "normalizedFull": f"{normalized_name} {normalized_brand}".strip(),
+        "nameTokens": name_tokens,
+        "brandTokens": brand_tokens,
+        "nameTokenSet": set(name_tokens),
+        "brandTokenSet": set(brand_tokens),
+    }
+
+
+def set_catalogue(products):
+    """Install `products` as the matching catalogue and build its token
+    statistics and inverted indexes."""
+    global _PRODUCTS_CACHE, _TOKEN_FREQ, _N_DOCS, _NORMALIZED_NAMES
+    global _NAME_INDEX, _BRAND_INDEX, _SORTED_NAME_TOKENS
     _PRODUCTS_CACHE = products
     _TOKEN_FREQ, _N_DOCS = get_token_frequency(products)
-    _NORMALIZED_NAMES = list(normalized_names)
+    _NORMALIZED_NAMES = list(dict.fromkeys(p["normalizedName"] for p in products))
+    _NAME_INDEX, _BRAND_INDEX, _SORTED_NAME_TOKENS = build_token_indexes(products)
     return products
+
+
+def get_all_products():
+    if _PRODUCTS_CACHE is not None:
+        return _PRODUCTS_CACHE
+    csv_path = Path(__file__).resolve().parent / "bigbasket_products.csv"
+    with open(csv_path, newline='', encoding='utf-8') as csvfile:
+        products = [p for p in map(product_from_row, csv.DictReader(csvfile)) if p]
+    return set_catalogue(products)
+
+
+def build_token_indexes(products):
+    """Map each name token and brand token to the positions of the products
+    containing it, plus a sorted list of name tokens for prefix lookups."""
+    name_index = defaultdict(list)
+    brand_index = defaultdict(list)
+    for position, product in enumerate(products):
+        for token in product["nameTokenSet"]:
+            name_index[token].append(position)
+        for token in product["brandTokenSet"]:
+            brand_index[token].append(position)
+    return dict(name_index), dict(brand_index), sorted(name_index)
+
+
+def _name_tokens_with_prefix(prefix):
+    """Name tokens starting with `prefix` (including the prefix itself)."""
+    tokens = _SORTED_NAME_TOKENS
+    i = bisect_left(tokens, prefix)
+    found = []
+    while i < len(tokens) and tokens[i].startswith(prefix):
+        found.append(tokens[i])
+        i += 1
+    return found
+
+
+def _positions_with_name_prefix(prefix):
+    positions = set()
+    for token in _name_tokens_with_prefix(prefix):
+        positions.update(_NAME_INDEX[token])
+    return positions
+
+
+def candidate_positions(variation_entries):
+    """Positions of products worth scoring: those sharing a whole name or
+    brand token with an ingredient variation, or having a name token that
+    starts with one. Words that merely contain a variation token (e.g.
+    'raw' inside 'strawberry') are not candidates."""
+    positions = set()
+    for _, variation_tokens, _ in variation_entries:
+        for token in variation_tokens:
+            positions.update(_BRAND_INDEX.get(token, ()))
+            positions.update(_positions_with_name_prefix(token))
+    return positions
 
 
 _INGREDIENT_SYNONYMS = {
@@ -398,7 +450,28 @@ def smart_ingredient_matching(ingredient, products):
     token_freq = _TOKEN_FREQ or Counter()
     n_docs = _N_DOCS
 
-    for product in products:
+    if products is _PRODUCTS_CACHE and _NAME_INDEX is not None:
+        # Score only products that share a token or token prefix with the
+        # ingredient, instead of the whole catalogue. Positions are visited
+        # in catalogue order so score ties break exactly as in a full scan.
+        positions = sorted(candidate_positions(variation_entries))
+        prefix_positions = {
+            tokens[0]: _positions_with_name_prefix(tokens[0])
+            for _, tokens, _ in variation_entries
+            if len(tokens) == 1
+        }
+
+        def has_name_prefix(position, name_token_set, prefix):
+            return position in prefix_positions[prefix]
+    else:
+        # Not the indexed catalogue (e.g. a custom product list): full scan.
+        positions = range(len(products))
+
+        def has_name_prefix(position, name_token_set, prefix):
+            return any(token.startswith(prefix) for token in name_token_set)
+
+    for position in positions:
+        product = products[position]
         product_name = product.get("productNameLower") or product["productName"].strip().lower()
         brand_name = product.get("brandLower") or product.get("brand", "").strip().lower()
         category = product.get("categoryLower") or product.get("category", "").strip().lower()
@@ -443,7 +516,7 @@ def smart_ingredient_matching(ingredient, products):
                 score = max(score, 50 + rarity_bonus)
                 matched_variation = variation_norm
 
-            if len(variation_tokens) == 1 and any(token.startswith(variation_tokens[0]) for token in name_token_set):
+            if len(variation_tokens) == 1 and has_name_prefix(position, name_token_set, variation_tokens[0]):
                 score = max(score, 60)
                 matched_variation = variation_norm
 

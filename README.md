@@ -166,6 +166,8 @@ venv/bin/python scripts/eval_ranking.py                  # top-1, top-3, MRR@8 a
 venv/bin/python scripts/eval_ranking.py --label NAME     # also save tests/ranking_results_NAME.txt
 ```
 
+Matching uses an inverted token index built when the catalogue loads: only products that share a whole name/brand token, or a name-token prefix, with the ingredient are scored, so words that merely contain the ingredient (for example "raw" inside "strawberry") are never candidates. Timing: `venv/bin/python scripts/bench_matching.py` (results in `docs/benchmarks/matching_before.txt` and `matching_after.txt`).
+
 `pytest` fails if top-3 accuracy drops below the last recorded value (`min_top3_accuracy`). One query (star anise) has no matching product in the catalogue and is kept so the query list stays as originally fixed.
 
 ### Chat limits

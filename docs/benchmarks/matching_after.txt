@@ -1,0 +1,19 @@
+HackTheRecipe matching benchmark (after inverted index)
+date (UTC): 2026-11-12 06:55
+python:     3.12.15 on Linux (x86_64)
+catalogue:  27554 products, loaded once in 471 ms (not counted)
+runs:       5 per ingredient; per-ingredient value = median of runs
+
+20-ingredient recipe set:
+  median per ingredient      4.2 ms
+  p95 per ingredient        19.6 ms
+  min / max                  0.0 / 20.2 ms
+  total for the set        124.2 ms
+  per ingredient (ms): onion 1.6, tomato 1.9, garlic 1.9, ginger 1.9, green chili 18.2, turmeric 2.1, cumin seeds 3.3, mustard seeds 3.6, red chili powder 20.2, garam masala 7.1, salt 6.3, cooking oil 19.5, ghee 1.0, cilantro 0.0, paneer 4.8, butter 5.6, cream 9.8, milk 7.8, rice 7.6, lentils 0.1
+
+50 benchmark queries:
+  median per ingredient      1.9 ms
+  p95 per ingredient        17.2 ms
+  min / max                  0.0 / 20.3 ms
+  total for the set        198.8 ms
+
