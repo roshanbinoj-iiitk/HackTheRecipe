@@ -110,7 +110,7 @@ class DBStorage:
 
     def get_categories(self) -> List[str]:
         with SessionLocal() as session:
-            rows = (
+            rows: list[tuple[str]] = (
                 session.query(ProductDB.category)
                 .distinct()
                 .order_by(ProductDB.category)

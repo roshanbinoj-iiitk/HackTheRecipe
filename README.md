@@ -1,5 +1,7 @@
 # HackTheRecipe
 
+[![CI](https://github.com/roshanbinoj-iiitk/HackTheRecipe/actions/workflows/ci.yml/badge.svg)](https://github.com/roshanbinoj-iiitk/HackTheRecipe/actions/workflows/ci.yml)
+
 > Portfolio demo: a grocery store where you type a dish and an AI assistant builds the cart. Not a real shop, and not affiliated with BigBasket or Walmart.
 
 ## AI-Powered Recipe Assistant
@@ -90,6 +92,17 @@ cd fastapi_server && venv/bin/python -m pytest -q
 ```
 
 Tests use fakes for Gemini and Redis, so they need no API keys or network.
+
+Type-check the backend with `cd fastapi_server && venv/bin/mypy` (configured in `fastapi_server/mypy.ini`).
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+- **frontend**: `npm ci`, `npm run check` (TypeScript), `npm run build`
+- **backend**: `pip install -r requirements-dev.txt`, `mypy`, `pytest -q`
+
+The backend job uses the fake LLM chain and `fakeredis`, so the workflow needs no secrets.
 
 ## Project Structure
 

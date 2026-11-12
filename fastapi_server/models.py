@@ -21,10 +21,13 @@ class PaginatedProducts(BaseModel):
     total: int
     hasMore: bool
 
-from sqlalchemy import Column, String, Integer
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy import Column, String
+from sqlalchemy.orm import DeclarativeBase
 
-Base = declarative_base()
+
+class Base(DeclarativeBase):
+    pass
+
 
 class ProductDB(Base):
     __tablename__ = "products"

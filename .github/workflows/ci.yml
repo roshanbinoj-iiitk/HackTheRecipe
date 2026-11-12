@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend (type-check and build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Type-check (tsc)
+        run: npm run check
+      - name: Build
+        run: npm run build
+
+  backend:
+    name: Backend (mypy and pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fastapi_server
+    # Tests use a fake LLM chain and fakeredis, so no secrets are needed.
+    env:
+      DB_DIR: /tmp/htr-ci
+      REDIS_URL: ""
+      GEMINI_API_KEY: test-not-used
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: fastapi_server/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Type-check (mypy)
+        run: mypy
+      - name: Tests
+        run: pytest -q
