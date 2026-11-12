@@ -1,0 +1,43 @@
+HackTheRecipe ingredient-cache benchmark
+date (UTC):  2026-11-12 07:20
+python:      3.12.15 on Linux
+redis:       remote Redis from REDIS_URL (host not recorded)
+llm:         Gemini gemini-3.1-flash-lite
+cache TTL:   604800 s
+dishes:      20
+
+redis warm-up (connect + PING): 2221 ms, ok=True
+redis PING round trip                  n=20  median=    293.5 ms  p95=    416.3 ms  min=   239.6  max=   473.4
+catalogue load (once per process, excluded below): 412 ms
+
+Ingredient extraction step
+miss (LLM + validate + SET)            n=20  median=   1590.6 ms  p95=  12352.3 ms  min=  1285.5  max= 17488.0
+hit (GETEX + validate)                 n=20  median=    273.4 ms  p95=    383.0 ms  min=   241.5  max=   448.7
+hit, old path (GET + EXPIRE + validate) n=20  median=    630.9 ms  p95=    767.8 ms  min=   505.1  max=   846.2
+median reduction: 1591 ms -> 273.4 ms (82.8% lower)
+LLM calls: pass 1 = 20, pass 2 = 0
+
+Full POST /api/chat (rate-limit check + extraction + product matching)
+miss                                   n=20  median=   3035.6 ms  p95=  20122.8 ms  min=  1883.3  max= 20671.3
+hit                                    n=20  median=    737.8 ms  p95=   5312.3 ms  min=   548.3  max=  5660.6
+LLM calls: pass 1 = 20, pass 2 = 6
+status codes: {200: 34, 502: 6}
+ingredients per dish: median 13.0, range 4-23
+Note: product matching runs on every request, cached or not, so a full
+repeat request is dominated by matching time, not by the cache.
+
+Notes on this run (Task M re-run, after the inverted index)
+- Same setup as cache.txt: local backend, existing remote Redis (about
+  300 ms per command); Redis has not been moved next to the backend.
+- The closing note above was printed by an older version of the script.
+  After the index, matching costs a few ms per ingredient, so a full hit
+  here is mostly Redis round trips (rate-limit pipeline + GETEX), not
+  matching. Full-request hit median: 1855 ms in cache.txt -> 738 ms here.
+- Gemini returned 504 DEADLINE_EXCEEDED (20 s timeout) for 6 of the 20
+  full-request misses. They returned 502, nothing was cached, so pass 2
+  asked Gemini again for exactly those 6; they also inflate the hit p95.
+  The extraction-step passes (20 calls, then 0) were unaffected.
+- Two earlier attempts at this re-run aborted (a Gemini 504 in the
+  extraction phase, then a Redis reconnect exceeding the 1 s connect
+  timeout during setup); the script now records LLM failures and retries
+  setup deletes instead of aborting.

@@ -1,0 +1,43 @@
+End-to-end check (Task M)
+=========================
+Run 2026-11-12 against commit 589564f. Backend: uvicorn on a fresh DB_DIR
+with the real Gemini key and the existing (remote) Redis from .env.
+Frontend: Vite dev server. Browser: headless Chrome over the DevTools
+protocol, isolated contexts per session.
+
+Install from the README only (clean export of the repo, no .env, no
+node_modules): fresh venv + pip install -r fastapi_server/requirements.txt,
+backend started from the repo root with --app-dir -> 27,554 products;
+npm ci + npm run dev -> 200.
+
+Static checks: npm run check (tsc) 0 errors, vite build OK, mypy clean
+(18 files), pytest 52 passed. Both CI jobs also pass in the clean export.
+CI on GitHub: not run yet (needs a push).
+
+Desktop, 1280 px
+  - document.title "HackTheRecipe: recipe to grocery cart"; 0 requests to
+    replit.com; "Walmart" appears once, in the footer disclaimer
+  - search text survives page load; 0 /api/cart requests
+  - session A adds 5 (rapid clicks) -> badge 5, survives reload; session B
+    (isolated context) has an empty cart; 5 rapid "+" clicks add exactly 5
+  - "dal tadka" (cache hit): confirmation list in 746 ms; all 15
+    ingredients confirmed into the cart in 1.24 s (automated clicks)
+  - "chana masala" (cache miss, one Gemini call): confirmation list in
+    2.80 s; 15-item cart built in 3.26 s
+  - "a laptop" -> "Not a food item"
+  - rate limit: the 11th chat request in the minute shows
+    "Too many requests. Please wait 36 seconds and try again."
+  - no uncaught exceptions
+
+Phone, 390 px (mobile emulation)
+  - no horizontal scroll; chat panel 374 x 828 px at (8, 8); cart sheet
+    390 px wide; header controls usable (see mobile_layout.txt)
+  - "dal tadka" through confirmation into the cart: 15 items, 1.36 s
+  - touch-driven flow (search, add, chat add/skip/add, open cart) passes
+  - no uncaught exceptions
+
+Product-quality observations from these runs (ranking, not bugs in the
+flow): for "lentils" the first match is a sunscreen whose name contains
+"Lentils"; for "cilantro" it is a corn-nut snack; for "salt" it is black
+salt; for "mango powder" (amchur) it is a fresh mango. "lentils" and
+"cilantro" are known misses in the ranking benchmark.

@@ -1,0 +1,33 @@
+HackTheRecipe ranking benchmark (final)
+date (UTC): 2026-11-12 07:16
+catalogue:  27554 products
+queries:    50 (49 with at least one acceptable product)
+
+                         top-1   top-3   MRR@8
+all 50 queries           82.0%   92.0%   0.863
+answerable only          83.7%   93.9%   0.881
+
+By group (top-3):
+  staple         25/25
+  spice_indian   10/10
+  hard_case      7/10
+  rare           4/5
+
+match time per query: median 2.1 ms, max 21.1 ms (single run, indicative only)
+
+Top-3 misses (query -> first three results):
+  'cilantro': no acceptable product in top 8
+      - Corn Nuts - Lemon Chili Cilantro
+      - Yogurt Dip - Cilantro, Jalapeno
+      - Instant Pasta Sauce Mix - Cilantro Pesto
+  'bread roll': no acceptable product in top 8
+      - Bread - Panini
+      - Bread Sticks - Plain
+      - Jeera Bread Sticks
+  'lentils': no acceptable product in top 8
+      - Sun Shield - Bio Pink Lentils Matte Look Sunblock, SPF 40
+      - Black Gram Lentils Curry-Basmati Rice
+  'star anise': no acceptable product exists
+      - Star Anise Doodh Shot
+      - Green Tea - Cinnamon Anise, Whole Leaf
+      - Select - Kitchen Star Masala

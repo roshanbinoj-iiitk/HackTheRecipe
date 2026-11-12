@@ -139,21 +139,35 @@ def main():
     log()
 
     def clear():
+        # Setup only (not timed): retry so a transient Redis timeout on a
+        # distant server does not abort the run.
         for dish in dishes:
-            redis_client.delete(chat._cache_key(dish))
+            for attempt in range(3):
+                try:
+                    redis_client.delete(chat._cache_key(dish))
+                    break
+                except Exception:
+                    if attempt == 2:
+                        raise
+                    time.sleep(1)
 
     # 1. Extraction step only
     clear()
-    miss, hit = [], []
+    miss, hit, failed = [], [], []
     for dish in dishes:
         chain.wait_for_slot()
         t0 = time.perf_counter()
-        raw = chain.invoke({"message": dish})
-        result = chat.clean_result(chat.IngredientResult.model_validate(raw))
+        try:
+            raw = chain.invoke({"message": dish})
+            result = chat.clean_result(chat.IngredientResult.model_validate(raw))
+        except Exception as exc:  # e.g. Gemini 504 DEADLINE_EXCEEDED
+            failed.append(f"{dish} ({type(exc).__name__}: {str(exc)[:60]})")
+            continue
         chat.set_cached_ingredients(dish, result)
         miss.append((time.perf_counter() - t0) * 1000)
     pass1_calls = chain.calls
-    for dish in dishes:
+    cached_dishes = [d for d in dishes if chat.get_cached_ingredients(d) is not None]
+    for dish in cached_dishes:
         t0 = time.perf_counter()
         cached = chat.get_cached_ingredients(dish)
         hit.append((time.perf_counter() - t0) * 1000)
@@ -163,7 +177,7 @@ def main():
     pass2_calls = chain.calls - pass1_calls
     # The read path before Task K: GET, then EXPIRE to refresh the TTL.
     old_hit = []
-    for dish in dishes:
+    for dish in cached_dishes:
         key = chat._cache_key(dish)
         t0 = time.perf_counter()
         value = redis_client.get(key)
@@ -178,6 +192,10 @@ def main():
     med_miss, med_hit = statistics.median(miss), statistics.median(hit)
     log(f"median reduction: {med_miss:.0f} ms -> {med_hit:.1f} ms ({(1 - med_hit / med_miss) * 100:.1f}% lower)")
     log(f"LLM calls: pass 1 = {pass1_calls}, pass 2 = {pass2_calls}")
+    if failed:
+        log(f"LLM failures on pass 1 (excluded from the timings above): {len(failed)}")
+        for item in failed:
+            log(f"  - {item}")
     log()
 
     # 2. Full requests through the app
@@ -209,8 +227,8 @@ def main():
     log(f"status codes: {dict((s, statuses.count(s)) for s in sorted(set(statuses)))}")
     if n_ingredients:
         log(f"ingredients per dish: median {statistics.median(n_ingredients)}, range {min(n_ingredients)}-{max(n_ingredients)}")
-    log("Note: product matching runs on every request, cached or not, so a full")
-    log("repeat request is dominated by matching time, not by the cache.")
+    log("Note: product matching and the rate-limit check run on every request,")
+    log("cached or not, so the cache shortens the extraction step only.")
 
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
