@@ -71,17 +71,17 @@ export default function Header({
     <>
       <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
+          <div className="flex flex-wrap items-center justify-between gap-2 py-2 lg:h-16 lg:py-0">
             {/* Logo */}
             <div className="flex items-center">
-              <div className="text-2xl font-bold text-brand-blue">
+              <div className="text-xl sm:text-2xl font-bold text-brand-blue">
                 <ShoppingCart className="inline mr-2" size={28} />
                 HackTheRecipe
               </div>
             </div>
 
             {/* Search Bar + Chat Button */}
-            <div className="flex-1 max-w-2xl mx-8 flex items-center">
+            <div className="order-last w-full lg:order-none lg:w-auto lg:flex-1 lg:mx-8 max-w-2xl flex items-center">
               <form onSubmit={handleSearch} className="relative flex-1">
                 <Input
                   type="text"
@@ -103,23 +103,25 @@ export default function Header({
                 className="ml-2 px-4 py-2 h-10 bg-brand-blue text-white hover:bg-brand-dark-blue border-brand-blue flex items-center space-x-2"
                 onClick={toggleChat}
                 ref={chatButtonRef}
+                aria-label="Open Recipe Master"
               >
                 <ChefHat size={16} />
-                <span className="text-sm font-medium">Recipe Master</span>
+                <span className="hidden sm:inline text-sm font-medium">Recipe Master</span>
               </Button>
             </div>
 
             {/* User Actions */}
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-1 sm:space-x-4">
               {onReplayDemo && (
                 <Button
                   variant="ghost"
                   size="sm"
                   className="text-gray-600 hover:text-brand-blue"
                   onClick={onReplayDemo}
+                  aria-label="Replay demo"
                 >
-                  <Sparkles size={18} className="mr-1" />
-                  Demo
+                  <Sparkles size={18} className="sm:mr-1" />
+                  <span className="hidden sm:inline">Demo</span>
                 </Button>
               )}
               <Button

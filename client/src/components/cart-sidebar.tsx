@@ -32,7 +32,7 @@ export default function CartSidebar({
   if (cartItems.length === 0) {
     return (
       <Sheet open={isOpen} onOpenChange={onClose}>
-        <SheetContent side="right" className="w-[400px] sm:w-[540px]">
+        <SheetContent side="right" className="w-full sm:w-[540px]">
           <SheetHeader>
             <SheetTitle className="flex items-center gap-2">
               <ShoppingBag size={20} />
@@ -61,7 +61,7 @@ export default function CartSidebar({
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent side="right" className="w-[400px] sm:w-[540px]">
+      <SheetContent side="right" className="w-full sm:w-[540px]">
         <SheetHeader>
           <SheetTitle className="flex items-center justify-between">
             <div className="flex items-center gap-2">

@@ -5,6 +5,11 @@ import { useToast } from "@/hooks/use-toast";
 import type { IngredientMatch, Product } from "@/types";
 
 export const MAX_MESSAGE_LENGTH = 200;
+
+// Full-screen sheet on phones; fixed 40rem x 42rem panel (capped to the
+// viewport height) from the sm breakpoint up.
+const PANEL =
+  "fixed z-50 inset-x-2 bottom-2 h-[calc(100dvh-1rem)] sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[40rem] sm:h-[min(42rem,calc(100dvh-2rem))] bg-white border border-gray-300 shadow-lg rounded-lg flex flex-col";
 const GENERIC_ERROR = "Sorry, I couldn't process your request.";
 
 // Turn a failed /api/chat response into a message for the chat window.
@@ -252,7 +257,7 @@ export default function ChatWindow({
     const showDemoPointer =
       demoAutoAddFirst && currentIngredientIdx === 0 && ing.matches.length > 0;
     return (
-      <div className="fixed bottom-4 right-4 w-[40rem] h-[42rem] bg-white border border-gray-300 shadow-lg rounded-lg flex flex-col z-50">
+      <div className={PANEL}>
         {showDemoPointer && (
           <style>{`
             @keyframes demo-pointer-move {
@@ -273,7 +278,7 @@ export default function ChatWindow({
             ×
           </button>
         </div>
-        <div className="flex-1 p-2 overflow-y-auto space-y-2 text-sm flex flex-col">
+        <div className="flex-1 p-2 overflow-y-auto overflow-x-hidden space-y-2 text-sm flex flex-col">
           {showDemoPointer && (
             <div className="text-xs text-brand-blue font-medium">
               Auto-adding for demo
@@ -439,7 +444,7 @@ export default function ChatWindow({
     currentIngredientIdx >= ingredientMatches.length
   ) {
     return (
-      <div className="fixed bottom-4 right-4 w-[40rem] h-[42rem] bg-white border border-gray-300 shadow-lg rounded-lg flex flex-col z-50">
+      <div className={PANEL}>
         <div className="flex justify-between items-center p-2 border-b bg-brand-blue text-white rounded-t-lg">
           <span>Chat with AI</span>
           <button onClick={onClose} className="text-white font-bold text-lg">
@@ -471,14 +476,14 @@ export default function ChatWindow({
 
   // Default chat UI
   return (
-    <div className="fixed bottom-4 right-4 w-[40rem] h-[42rem] bg-white border border-gray-300 shadow-lg rounded-lg flex flex-col z-50">
+    <div className={PANEL}>
       <div className="flex justify-between items-center p-2 border-b bg-brand-blue text-white rounded-t-lg">
         <span>Chat with AI</span>
         <button onClick={onClose} className="text-white font-bold text-lg">
           ×
         </button>
       </div>
-      <div className="flex-1 p-2 overflow-y-auto space-y-2 text-sm flex flex-col">
+      <div className="flex-1 p-2 overflow-y-auto overflow-x-hidden space-y-2 text-sm flex flex-col">
         {messages.map((msg, idx) => (
           <div
             key={idx}

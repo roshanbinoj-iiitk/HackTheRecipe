@@ -387,12 +387,12 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="flex items-center space-x-4" ref={filtersRef}>
+          <div className="flex w-full sm:w-auto items-center gap-2 sm:gap-4" ref={filtersRef}>
             <Select
               value={selectedCategory || "all"}
               onValueChange={handleCategoryChange}
             >
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="min-w-0 flex-1 sm:flex-none sm:w-48">
                 <SelectValue placeholder="All Categories" />
               </SelectTrigger>
               <SelectContent>
@@ -406,7 +406,7 @@ export default function Home() {
             </Select>
 
             <Select value={sortOption} onValueChange={handleSortChange}>
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="min-w-0 flex-1 sm:flex-none sm:w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -461,7 +461,7 @@ export default function Home() {
 
         {!isLoading && totalProducts > 0 && totalPages > 1 && (
           <Pagination className="mt-8">
-            <PaginationContent>
+            <PaginationContent className="flex-wrap justify-center">
               <PaginationItem>
                 <PaginationPrevious
                   href="#"

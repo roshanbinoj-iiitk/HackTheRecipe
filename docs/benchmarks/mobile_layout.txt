@@ -1,0 +1,36 @@
+Mobile layout check (Task H)
+============================
+Headless Chrome via the DevTools protocol, mobile emulation (touch, device
+scale 1) for phones/tablet, desktop emulation for 1024 and 1280 px.
+"Layout width" is window.innerWidth: on a phone Chrome widens the layout
+viewport when content overflows, so a value above the device width means
+the page scrolls sideways / is zoomed out.
+
+Before (commit f281e5a)
+  375 px device: layout width 694 px; chat panel 640 x 672 px; cart 400 px
+  390 px device: layout width 694 px; header controls pushed off-screen
+  768 px:        layout 768 px, search box squeezed to 64 px
+  Causes: single-row header, fixed 40rem chat panel, 400 px cart sheet,
+  two fixed 12rem filter selects (400 px) and the pagination bar (401 px).
+
+After
+  width  layout  doc scroll  chat panel (x, y, w x h)   cart sheet   header
+  375    375     375         8, 8, 359 x 796            375 wide     2 rows, 101 px
+  390    390     390         8, 8, 374 x 828            390 wide     2 rows, 101 px
+  768    768     768         112, 336, 640 x 672        384 wide     2 rows, 101 px
+  1024   1024    1024        353, 80, 640 x 672         384 wide     1 row, 65 px
+  1280   1280    1265*       609, 212, 640 x 672        384 wide     1 row, 65 px (unchanged)
+  * desktop scrollbar. Chat and cart are fully on screen at every width.
+  1280 px header/toolbar is pixel-identical to before; the only screenshot
+  differences are product images still loading vs. the placeholder.
+
+Touch flow at 390 px (Input.dispatchTouchEvent): search "paneer", add from
+a product card, open Recipe Master, send a dish, add / skip / add through
+the confirmation list, open the cart: all worked, no uncaught exceptions,
+no horizontal scroll. The demo tour's pointer no longer makes the chat
+list scroll sideways.
+
+Toasts: the toast viewport was a full-width strip at the top on phones
+that blocked taps on the header (and, as a 32 px strip, even when empty).
+Toasts now appear at the bottom, the viewport is pointer-events-none, and
+on phones toasts are pass-through so they never block a tap.
