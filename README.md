@@ -126,6 +126,7 @@ The backend job uses the fake LLM chain and `fakeredis`, so the workflow needs n
 │   ├── deploy.sh           # Ship a commit over SSH and start the stack
 │   ├── smoke.sh            # Post-deploy checks through the public URL
 │   └── floci/              # Rehearse the EC2 deploy on the Floci AWS emulator
+├── loadtest/chat.js        # k6 load test for /api/chat
 ├── Dockerfile              # Backend image
 ├── compose.yaml            # API + Redis + Caddy stack
 ├── Caddyfile               # HTTPS reverse proxy config
@@ -250,6 +251,18 @@ With `SITE_ADDRESS` unset, Caddy serves `https://localhost` with its own local C
 - plain HTTP redirects to HTTPS
 
 `CHAT=1` adds two real `/api/chat` calls, which use Gemini once.
+
+### Load test
+
+`loadtest/chat.js` is a k6 script for cached `POST /api/chat` requests. It warms the cache first, then holds `VUS` users for `HOLD`.
+
+Every request comes from one IP, so first raise the rate limit: add `CHAT_RATE_LIMIT=1000000` to `deploy.env`, run `docker compose up -d`, and remove the line again afterwards.
+
+```bash
+docker run --rm --network host -v "$PWD/loadtest:/scripts:ro" -e BASE_URL=https://localhost -e VUS=10 grafana/k6:2.4.0 run /scripts/chat.js
+```
+
+Results are in [`docs/benchmarks/loadtest.txt`](docs/benchmarks/loadtest.txt). At 10 users, 4 workers serve 26.3 req/s with a p95 of 552 ms; 1 worker serves 8.1 req/s with a p95 of 1.76 s.
 
 ### Deploy to EC2
 

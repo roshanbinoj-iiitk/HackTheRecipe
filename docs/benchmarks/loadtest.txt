@@ -1,0 +1,398 @@
+HackTheRecipe load test (k6)
+date:        2026-11-26
+machine:     12th Gen Intel Core i5-12500H, 16 logical CPUs, 15 GiB RAM, Linux
+             k6 ran on the same machine as the stack (competes for CPU)
+target:      local Docker Compose stack: Caddy (HTTPS, local CA) -> FastAPI -> Redis
+             https://localhost, one client IP
+tool:        grafana/k6:2.4.0, loadtest/chat.js
+request:     POST /api/chat with one of 10 dishes chosen at random, all cache hits
+             (setup() warms the cache; each response has 4-23 ingredients, each
+             matched against the 27,554-product catalogue)
+profile:     30 s ramp-up, 1 min hold at N virtual users, 15 s ramp-down,
+             no think time (closed loop: each user sends its next request as
+             soon as the last one returns)
+rate limit:  CHAT_RATE_LIMIT raised to 1,000,000 for the test only (default 10/min/IP)
+code:        1 worker: commit 77c8fb5; 2 and 4 workers: commit b44dd59 (WEB_CONCURRENCY),
+             built from the working tree just before that commit with the same content
+
+Results (whole run including ramps; every check passed unless noted)
+
+workers  users  req/s   median    p95      p99      errors
+1        1      9.0     108 ms    144 ms   152 ms   0 / 956
+1        5      8.3     495 ms    865 ms   989 ms   0 / 881
+1        10     8.1     984 ms    1.76 s   2.08 s   0 / 865
+1        25     7.5     2.79 s    4.48 s   5.27 s   0 / 801
+2        1      3.8*    123 ms    173 ms   1.23 s*  1 / 858*
+2        10     14.0    548 ms    1.05 s   1.19 s   0 / 1488
+2        25     13.9    1.28 s    2.93 s   3.45 s   0 / 1474
+2        50     14.1    3.08 s    4.65 s   5.24 s   0 / 1502
+4        1      8.9     110 ms    144 ms   160 ms   0 / 950
+4        10     26.3    284 ms    552 ms   652 ms   0 / 2795
+4        25     26.2    757 ms    1.36 s   1.60 s   0 / 2782
+4        50     25.3    1.64 s    2.64 s   2.99 s   0 / 2686
+
+* The 2-worker, 1-user run started right after Redis was recreated, so its
+  warm-up made real Gemini calls (one failed, the slowest took 19.3 s). Those
+  setup requests are inside its req/s, p99 and error count.
+
+Reading it
+- One worker saturates at about 8 req/s: one user already keeps it busy
+  (110 ms per request), so more users only queue and latency grows linearly.
+- Throughput scales with worker processes: about 8 -> 14 -> 26 req/s for
+  1 -> 2 -> 4 workers, because matching is CPU-bound Python (the GIL rules
+  out threads).
+- At 10 concurrent users, 4 workers vs 1: 26.3 vs 8.1 req/s (3.2x) and p95
+  552 ms vs 1.76 s, with 0 errors.
+- Single-user latency is unchanged by workers (~110 ms median, ~144 ms p95).
+- Not measured: cache misses (dominated by Gemini, ~1.6 s median in
+  cache_final.txt), a real EC2 instance, or a separate load-generator host.
+
+Raw k6 summaries follow.
+
+===== workers=1 users=1 =====
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1892    17.81826/s
+    checks_succeeded...: 100.00% 1892 out of 1892
+    checks_failed......: 0.00%   0 out of 1892
+
+    ✓ status 200
+    ✓ has ingredients
+
+    HTTP
+    http_req_duration..............: avg=110.02ms med=107.94ms p(90)=142.02ms p(95)=143.87ms p(99)=152.25ms max=214.6ms 
+      { expected_response:true }...: avg=110.02ms med=107.94ms p(90)=142.02ms p(95)=143.87ms p(99)=152.25ms max=214.6ms 
+    http_req_failed................: 0.00%  0 out of 956
+    http_reqs......................: 956    9.003307/s
+
+    EXECUTION
+    iteration_duration.............: avg=111.07ms med=108.72ms p(90)=143.07ms p(95)=144.93ms p(99)=153.06ms max=215.65ms
+    iterations.....................: 946    8.90913/s
+    vus............................: 1      min=0        max=1
+    vus_max........................: 1      min=1        max=1
+
+    NETWORK
+    data_received..................: 41 MB  382 kB/s
+    data_sent......................: 181 kB 1.7 kB/s
+
+
+
+
+===== workers=1 users=5 =====
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1742    16.405688/s
+    checks_succeeded...: 100.00% 1742 out of 1742
+    checks_failed......: 0.00%   0 out of 1742
+
+    ✓ status 200
+    ✓ has ingredients
+
+    HTTP
+    http_req_duration..............: avg=477.6ms  med=495.45ms p(90)=776.66ms p(95)=865.19ms p(99)=988.78ms max=1.31s
+      { expected_response:true }...: avg=477.6ms  med=495.45ms p(90)=776.66ms p(95)=865.19ms p(99)=988.78ms max=1.31s
+    http_req_failed................: 0.00%  0 out of 881
+    http_reqs......................: 881    8.297021/s
+
+    EXECUTION
+    iteration_duration.............: avg=482.86ms med=501.11ms p(90)=777.97ms p(95)=866.7ms  p(99)=990.91ms max=1.31s
+    iterations.....................: 871    8.202844/s
+    vus............................: 1      min=0        max=5
+    vus_max........................: 5      min=5        max=5
+
+    NETWORK
+    data_received..................: 38 MB  355 kB/s
+    data_sent......................: 175 kB 1.6 kB/s
+
+
+
+
+===== workers=1 users=10 =====
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1710    16.104551/s
+    checks_succeeded...: 100.00% 1710 out of 1710
+    checks_failed......: 0.00%   0 out of 1710
+
+    ✓ status 200
+    ✓ has ingredients
+
+    HTTP
+    http_req_duration..............: avg=967.58ms med=984.15ms p(90)=1.56s p(95)=1.76s p(99)=2.08s max=2.74s
+      { expected_response:true }...: avg=967.58ms med=984.15ms p(90)=1.56s p(95)=1.76s p(99)=2.08s max=2.74s
+    http_req_failed................: 0.00%  0 out of 865
+    http_reqs......................: 865    8.146454/s
+
+    EXECUTION
+    iteration_duration.............: avg=978.68ms med=991.71ms p(90)=1.57s p(95)=1.76s p(99)=2.08s max=2.74s
+    iterations.....................: 855    8.052276/s
+    vus............................: 1      min=0        max=10
+    vus_max........................: 10     min=10       max=10
+
+    NETWORK
+    data_received..................: 36 MB  343 kB/s
+    data_sent......................: 177 kB 1.7 kB/s
+
+
+
+
+===== workers=1 users=25 =====
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1582    14.900441/s
+    checks_succeeded...: 100.00% 1582 out of 1582
+    checks_failed......: 0.00%   0 out of 1582
+
+    ✓ status 200
+    ✓ has ingredients
+
+    HTTP
+    http_req_duration..............: avg=2.61s med=2.79s p(90)=4.13s p(95)=4.48s p(99)=5.27s max=6.25s
+      { expected_response:true }...: avg=2.61s med=2.79s p(90)=4.13s p(95)=4.48s p(99)=5.27s max=6.25s
+    http_req_failed................: 0.00%  0 out of 801
+    http_reqs......................: 801    7.544408/s
+
+    EXECUTION
+    iteration_duration.............: avg=2.64s med=2.81s p(90)=4.14s p(95)=4.48s p(99)=5.27s max=6.25s
+    iterations.....................: 791    7.450221/s
+    vus............................: 1      min=0        max=25
+    vus_max........................: 25     min=25       max=25
+
+    NETWORK
+    data_received..................: 35 MB  325 kB/s
+    data_sent......................: 191 kB 1.8 kB/s
+
+
+
+
+===== workers=2 users=1 =====
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1694    7.550972/s
+    checks_succeeded...: 100.00% 1694 out of 1694
+    checks_failed......: 0.00%   0 out of 1694
+
+    ✓ status 200
+    ✓ has ingredients
+
+    HTTP
+    http_req_duration..............: avg=196.31ms med=123.22ms p(90)=158.33ms p(95)=173.05ms p(99)=1.23s    max=19.25s  
+      { expected_response:true }...: avg=174.07ms med=123.19ms p(90)=158.18ms p(95)=172.78ms p(99)=1.21s    max=17.9s   
+    http_req_failed................: 0.11%  1 out of 858
+    http_reqs......................: 858    3.824518/s
+
+    EXECUTION
+    iteration_duration.............: avg=124.07ms med=123.79ms p(90)=157.44ms p(95)=168.61ms p(99)=192.29ms max=211.82ms
+    iterations.....................: 847    3.775486/s
+    vus............................: 1      min=0        max=1
+    vus_max........................: 1      min=1        max=1
+
+    NETWORK
+    data_received..................: 37 MB  163 kB/s
+    data_sent......................: 171 kB 762 B/s
+
+
+
+
+===== workers=2 users=10 =====
+  █ TOTAL RESULTS 
+
+    checks_total.......: 2956    27.790838/s
+    checks_succeeded...: 100.00% 2956 out of 2956
+    checks_failed......: 0.00%   0 out of 2956
+
+    ✓ status 200
+    ✓ has ingredients
+
+    HTTP
+    http_req_duration..............: avg=560.71ms med=548.09ms p(90)=936.44ms p(95)=1.05s p(99)=1.19s max=1.46s
+      { expected_response:true }...: avg=560.71ms med=548.09ms p(90)=936.44ms p(95)=1.05s p(99)=1.19s max=1.46s
+    http_req_failed................: 0.00%  0 out of 1488
+    http_reqs......................: 1488   13.989434/s
+
+    EXECUTION
+    iteration_duration.............: avg=564.67ms med=550.99ms p(90)=938.17ms p(95)=1.06s p(99)=1.19s max=1.47s
+    iterations.....................: 1478   13.895419/s
+    vus............................: 1      min=0         max=10
+    vus_max........................: 10     min=10        max=10
+
+    NETWORK
+    data_received..................: 63 MB  593 kB/s
+    data_sent......................: 294 kB 2.8 kB/s
+
+
+
+
+===== workers=2 users=25 =====
+  █ TOTAL RESULTS 
+
+    checks_total.......: 2928    27.569401/s
+    checks_succeeded...: 100.00% 2928 out of 2928
+    checks_failed......: 0.00%   0 out of 2928
+
+    ✓ status 200
+    ✓ has ingredients
+
+    HTTP
+    http_req_duration..............: avg=1.41s med=1.28s p(90)=2.54s p(95)=2.93s p(99)=3.45s max=4.2s
+      { expected_response:true }...: avg=1.41s med=1.28s p(90)=2.54s p(95)=2.93s p(99)=3.45s max=4.2s
+    http_req_failed................: 0.00%  0 out of 1474
+    http_reqs......................: 1474   13.878859/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.42s med=1.3s  p(90)=2.54s p(95)=2.93s p(99)=3.45s max=4.2s
+    iterations.....................: 1464   13.784701/s
+    vus............................: 1      min=0         max=25
+    vus_max........................: 25     min=25        max=25
+
+    NETWORK
+    data_received..................: 63 MB  591 kB/s
+    data_sent......................: 308 kB 2.9 kB/s
+
+
+
+
+===== workers=2 users=50 =====
+  █ TOTAL RESULTS 
+
+    checks_total.......: 2984    28.106119/s
+    checks_succeeded...: 100.00% 2984 out of 2984
+    checks_failed......: 0.00%   0 out of 2984
+
+    ✓ status 200
+    ✓ has ingredients
+
+    HTTP
+    http_req_duration..............: avg=2.78s med=3.08s p(90)=4.33s p(95)=4.65s p(99)=5.24s max=6.07s
+      { expected_response:true }...: avg=2.78s med=3.08s p(90)=4.33s p(95)=4.65s p(99)=5.24s max=6.07s
+    http_req_failed................: 0.00%  0 out of 1502
+    http_reqs......................: 1502   14.147249/s
+
+    EXECUTION
+    iteration_duration.............: avg=2.8s  med=3.09s p(90)=4.33s p(95)=4.66s p(99)=5.24s max=6.07s
+    iterations.....................: 1492   14.053059/s
+    vus............................: 1      min=0         max=50
+    vus_max........................: 50     min=50        max=50
+
+    NETWORK
+    data_received..................: 65 MB  607 kB/s
+    data_sent......................: 355 kB 3.3 kB/s
+
+
+
+
+===== workers=4 users=1 =====
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1880    17.628712/s
+    checks_succeeded...: 100.00% 1880 out of 1880
+    checks_failed......: 0.00%   0 out of 1880
+
+    ✓ status 200
+    ✓ has ingredients
+
+    HTTP
+    http_req_duration..............: avg=111.23ms med=109.61ms p(90)=141.73ms p(95)=144.24ms p(99)=159.83ms max=633.41ms
+      { expected_response:true }...: avg=111.23ms med=109.61ms p(90)=141.73ms p(95)=144.24ms p(99)=159.83ms max=633.41ms
+    http_req_failed................: 0.00%  0 out of 950
+    http_reqs......................: 950    8.908126/s
+
+    EXECUTION
+    iteration_duration.............: avg=111.7ms  med=110.58ms p(90)=142.74ms p(95)=145.07ms p(99)=160.32ms max=199.54ms
+    iterations.....................: 940    8.814356/s
+    vus............................: 1      min=0        max=1
+    vus_max........................: 1      min=1        max=1
+
+    NETWORK
+    data_received..................: 40 MB  376 kB/s
+    data_sent......................: 183 kB 1.7 kB/s
+
+
+
+
+===== workers=4 users=10 =====
+  █ TOTAL RESULTS 
+
+    checks_total.......: 5570    52.420728/s
+    checks_succeeded...: 100.00% 5570 out of 5570
+    checks_failed......: 0.00%   0 out of 5570
+
+    ✓ status 200
+    ✓ has ingredients
+
+    HTTP
+    http_req_duration..............: avg=297.56ms med=283.93ms p(90)=486.88ms p(95)=552.37ms p(99)=651.78ms max=891.86ms
+      { expected_response:true }...: avg=297.56ms med=283.93ms p(90)=486.88ms p(95)=552.37ms p(99)=651.78ms max=891.86ms
+    http_req_failed................: 0.00%  0 out of 2795
+    http_reqs......................: 2795   26.304477/s
+
+    EXECUTION
+    iteration_duration.............: avg=299.27ms med=285.7ms  p(90)=488ms    p(95)=553.73ms p(99)=653.26ms max=895.12ms
+    iterations.....................: 2785   26.210364/s
+    vus............................: 1      min=0         max=10
+    vus_max........................: 10     min=10        max=10
+
+    NETWORK
+    data_received..................: 119 MB 1.1 MB/s
+    data_sent......................: 534 kB 5.0 kB/s
+
+
+
+
+===== workers=4 users=25 =====
+  █ TOTAL RESULTS 
+
+    checks_total.......: 5544    52.223087/s
+    checks_succeeded...: 100.00% 5544 out of 5544
+    checks_failed......: 0.00%   0 out of 5544
+
+    ✓ status 200
+    ✓ has ingredients
+
+    HTTP
+    http_req_duration..............: avg=745.77ms med=757.37ms p(90)=1.23s p(95)=1.36s p(99)=1.6s max=1.84s
+      { expected_response:true }...: avg=745.77ms med=757.37ms p(90)=1.23s p(95)=1.36s p(99)=1.6s max=1.84s
+    http_req_failed................: 0.00%  0 out of 2782
+    http_reqs......................: 2782   26.205741/s
+
+    EXECUTION
+    iteration_duration.............: avg=749.1ms  med=759.7ms  p(90)=1.23s p(95)=1.36s p(99)=1.6s max=1.84s
+    iterations.....................: 2772   26.111544/s
+    vus............................: 1      min=0         max=25
+    vus_max........................: 25     min=25        max=25
+
+    NETWORK
+    data_received..................: 119 MB 1.1 MB/s
+    data_sent......................: 555 kB 5.2 kB/s
+
+
+
+
+===== workers=4 users=50 =====
+  █ TOTAL RESULTS 
+
+    checks_total.......: 5352    50.390361/s
+    checks_succeeded...: 100.00% 5352 out of 5352
+    checks_failed......: 0.00%   0 out of 5352
+
+    ✓ status 200
+    ✓ has ingredients
+
+    HTTP
+    http_req_duration..............: avg=1.55s med=1.64s p(90)=2.44s p(95)=2.64s p(99)=2.99s max=4.07s
+      { expected_response:true }...: avg=1.55s med=1.64s p(90)=2.44s p(95)=2.64s p(99)=2.99s max=4.07s
+    http_req_failed................: 0.00%  0 out of 2686
+    http_reqs......................: 2686   25.289333/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.55s med=1.65s p(90)=2.44s p(95)=2.64s p(99)=2.99s max=4.07s
+    iterations.....................: 2676   25.19518/s
+    vus............................: 1      min=0         max=50
+    vus_max........................: 50     min=50        max=50
+
+    NETWORK
+    data_received..................: 114 MB 1.1 MB/s
+    data_sent......................: 576 kB 5.4 kB/s
+
+
+

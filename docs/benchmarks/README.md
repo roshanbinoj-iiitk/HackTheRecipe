@@ -13,6 +13,7 @@ Every number below comes from a file in this directory or in
 | `prompt_comparison.txt` | Old free-text prompt vs. structured-output prompt on 10 dishes |
 | `mobile_layout.txt` | Layout measurements at 375 / 390 / 768 / 1024 / 1280 px |
 | `e2e.txt` | End-to-end browser check (desktop and 390 px phone) |
+| `loadtest.txt` | k6 load test of cached `/api/chat` through the Docker stack, 1/2/4 workers (2026-11-26) |
 
 ## Results
 
@@ -63,3 +64,18 @@ supports an "under 15 ms" claim.
   - "CI-checked builds" becomes true once the workflow has run green on GitHub; it has only been run locally so far.
 
 **Tech:** Python, FastAPI, Google Gemini API, LangChain, Redis, React, TypeScript, Tailwind CSS, SQLAlchemy, SQLite, pytest, mypy, GitHub Actions
+
+### Load test (k6, cached `/api/chat`, local Docker stack, 2026-11-26)
+
+| uvicorn workers | users | req/s | median | p95 | errors |
+|---|---|---|---|---|---|
+| 1 | 10 | 8.1 | 984 ms | 1.76 s | 0 / 865 |
+| 2 | 10 | 14.0 | 548 ms | 1.05 s | 0 / 1,488 |
+| 4 | 10 | 26.3 | 284 ms | 552 ms | 0 / 2,795 |
+| 4 | 50 | 25.3 | 1.64 s | 2.64 s | 0 / 2,686 |
+
+Through Caddy HTTPS, Redis cache hits only, no think time, k6 on the same
+16-thread laptop. Throughput is capped by CPU-bound product matching, so it
+scales with worker processes; one user sees about 110 ms median, 144 ms p95
+at any worker count. Full table, method and raw k6 output in `loadtest.txt`.
+
