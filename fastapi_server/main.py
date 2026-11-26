@@ -15,7 +15,7 @@ from typing import List
 from models import Product, PaginatedProducts
 from storage import storage
 from fastapi.middleware.cors import CORSMiddleware
-from chat import router as chat_router, warm_up_redis
+from chat import router as chat_router, redis_status, warm_up_redis
 from fastapi.responses import FileResponse
 
 @asynccontextmanager
@@ -51,6 +51,13 @@ app.add_middleware(
 @app.get("/")
 def root():
     return {"message": "HackTheRecipe API is running"}
+
+@app.get("/api/health")
+def health():
+    """Liveness check for the Docker HEALTHCHECK and deploy smoke tests.
+    Always 200 while the app serves requests: Redis is reported but not
+    required, because the cache and rate limiter fail open without it."""
+    return {"status": "ok", "redis": redis_status()}
 
 @app.get("/favicon.ico")
 def favicon():

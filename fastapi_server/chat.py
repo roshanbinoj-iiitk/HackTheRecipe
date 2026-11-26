@@ -148,6 +148,18 @@ def warm_up_redis():
         return False
 
 
+def redis_status():
+    """'disabled' when no REDIS_URL is set, else 'ok' or 'unavailable'
+    depending on whether a PING succeeds. Used by the health check."""
+    client = get_redis_client()
+    if client is None:
+        return "disabled"
+    try:
+        return "ok" if client.ping() else "unavailable"
+    except Exception:
+        return "unavailable"
+
+
 def make_redis_client(url, password=None):
     """Redis client with 1 s timeouts and a single immediate retry (for
     pooled connections the server closed while idle). redis-py's default
