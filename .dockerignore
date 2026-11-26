@@ -1,0 +1,8 @@
+# Allow-list: the image only needs the backend code, its requirements and
+# the catalogue CSV. Everything else (client/, node_modules, venv, .env
+# files, tests) stays out of the build context.
+*
+!fastapi_server/requirements.txt
+!fastapi_server/*.py
+!fastapi_server/favicon.ico
+!fastapi_server/bigbasket_products.csv

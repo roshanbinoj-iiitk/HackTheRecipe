@@ -13,3 +13,7 @@ node_modules
 .env
 .vercel
 .venv
+# Server-side secrets for compose.yaml
+deploy.env
+# Floci rehearsal state (SSH key, instance id)
+deploy/floci/.state/

@@ -1,0 +1,62 @@
+# Production-style backend stack: API + Redis + Caddy (HTTPS).
+# Used on the server (EC2, or a Floci-emulated EC2 instance) and in CI.
+#   cp deploy.env.example deploy.env   # fill in GEMINI_API_KEY etc.
+#   docker compose up -d --build
+name: hacktherecipe
+
+services:
+  api:
+    build: .
+    image: hacktherecipe-api:latest
+    restart: unless-stopped
+    env_file:
+      - path: deploy.env
+        required: false
+    environment:
+      # Fixed by the stack, so deploy.env cannot point them elsewhere.
+      REDIS_URL: redis://redis:6379/0
+      REDIS_SSL: "false"
+      TRUST_PROXY: "1"
+      DB_DIR: /data
+    volumes:
+      - api-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    # Not published: only Caddy is reachable from outside.
+    expose:
+      - "8000"
+
+  redis:
+    image: redis:7.4.12-alpine3.22
+    restart: unless-stopped
+    # Cache and rate-limit counters only, so no persistence; cap memory
+    # and evict least-recently-used keys when full.
+    command: ["redis-server", "--save", "", "--appendonly", "no",
+              "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  api-data:
+  caddy-data:
+  caddy-config:
