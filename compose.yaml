@@ -2,6 +2,7 @@
 # Used on the server (EC2, or a Floci-emulated EC2 instance) and in CI.
 #   cp deploy.env.example deploy.env   # fill in GEMINI_API_KEY etc.
 #   docker compose up -d --build
+#   deploy/smoke.sh https://localhost   (INSECURE=1 for the local CA)
 name: hacktherecipe
 
 services:
@@ -9,9 +10,8 @@ services:
     build: .
     image: hacktherecipe-api:latest
     restart: unless-stopped
-    env_file:
-      - path: deploy.env
-        required: false
+    # Secrets and settings: copy deploy.env.example to deploy.env.
+    env_file: deploy.env
     environment:
       # Fixed by the stack, so deploy.env cannot point them elsewhere.
       REDIS_URL: redis://redis:6379/0
@@ -43,9 +43,10 @@ services:
   caddy:
     image: caddy:2.10.2-alpine
     restart: unless-stopped
+    # BIND_ADDRESS: host address to publish on (default: all interfaces).
     ports:
-      - "80:80"
-      - "443:443"
+      - "${BIND_ADDRESS:-0.0.0.0}:80:80"
+      - "${BIND_ADDRESS:-0.0.0.0}:443:443"
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
     volumes:

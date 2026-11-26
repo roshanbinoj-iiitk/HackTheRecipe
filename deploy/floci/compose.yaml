@@ -1,0 +1,21 @@
+# Local AWS emulator (https://github.com/floci-io/floci) used to rehearse the
+# EC2 deployment without an AWS account. EC2 instances it launches are real
+# Docker containers on this machine, so it needs the Docker socket.
+name: htr-floci
+
+services:
+  floci:
+    image: floci/floci:2.4.0
+    ports:
+      - "127.0.0.1:4566:4566"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      # Report 127.0.0.1 as the instance address and reach SSH / app ports
+      # through the host ports Floci publishes, like a public IP would.
+      FLOCI_SERVICES_EC2_CONTAINER_IPS_ROUTABLE: "false"
+      # Pin the port-forward sidecar image. Unpinned, Floci 2.4.0 pulls the
+      # bare "alpine/socat" reference, which downloads every tag.
+      FLOCI_SERVICES_EC2_SOCAT_IMAGE: alpine/socat:1.8.1.1
+      # The web console sidecar is not needed.
+      FLOCI_SERVICES_UI_ENABLED: "false"
