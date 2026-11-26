@@ -35,6 +35,7 @@ This is a full-stack e-commerce product catalog built with React (frontend) and 
 - **UI Components**: Shadcn/ui (Radix UI primitives)
 - **State Management**: TanStack Query, React hooks
 - **Styling**: Tailwind CSS with a small custom brand theme
+- **Deployment**: Docker Compose (API + Redis + Caddy for HTTPS) on an EC2-style Ubuntu host, rehearsed locally on [Floci](https://github.com/floci-io/floci), an AWS emulator
 
 ## Quick Start
 
@@ -104,6 +105,13 @@ Type-check the backend with `cd fastapi_server && venv/bin/mypy` (configured in 
 
 The backend job uses the fake LLM chain and `fakeredis`, so the workflow needs no secrets.
 
+- **docker**: builds the image, starts the Compose stack (API + Redis + Caddy) and runs `deploy/smoke.sh` against it over HTTPS
+
+`.github/workflows/deploy.yml` handles deployment (see [Deployment](#deployment)):
+
+- on every push to `main` it rehearses the EC2 deployment on Floci: provision, deploy, smoke test, tear down
+- run it manually with `target: ec2` to deploy to the real instance over SSH
+
 ## Project Structure
 
 ```
@@ -113,6 +121,14 @@ The backend job uses the fake LLM chain and `fakeredis`, so the workflow needs n
 │   │   ├── hooks/          # Custom React hooks
 │   │   ├── pages/          # Page components
 │   │   └── lib/            # Utilities
+├── deploy/                 # Server deployment
+│   ├── user-data.sh        # EC2 user data: installs Docker + Compose
+│   ├── deploy.sh           # Ship a commit over SSH and start the stack
+│   ├── smoke.sh            # Post-deploy checks through the public URL
+│   └── floci/              # Rehearse the EC2 deploy on the Floci AWS emulator
+├── Dockerfile              # Backend image
+├── compose.yaml            # API + Redis + Caddy stack
+├── Caddyfile               # HTTPS reverse proxy config
 ├── fastapi_server/         # FastAPI backend (Python)
 │   ├── main.py             # API entry point
 │   ├── chat.py             # Ingredient extraction and product matching
@@ -156,6 +172,7 @@ Edit `client/src/index.css` to customize colors:
 - `GET /api/products/search?q={query}` — Paginated search results. Query params: `page`, `page_size`, `sort`.
 - `GET /api/products/category/{category}` — Paginated category results. Query params: `page`, `page_size`, `sort`.
 - `GET /api/products/categories` — Distinct product categories.
+- `GET /api/health` — Liveness check: `{"status": "ok", "redis": "ok" | "unavailable" | "disabled"}`. Always `200` while the app is serving, because the app works without Redis.
 - `POST /api/chat` — Sends a dish name to the AI assistant and returns its ingredients, each with matching products.
 
 The cart has no API: it is stored in the browser.
@@ -193,33 +210,108 @@ Matching uses an inverted token index built when the catalogue loads: only produ
 
 ## Deployment
 
-### Local Production
+The React frontend is deployed on Vercel. The backend runs as a Docker Compose stack on a single Ubuntu server (an EC2 instance):
+
+```
+browser ──HTTPS──▶ Caddy :443 ──▶ api :8000 (FastAPI, not published) ──▶ redis :6379 (not published)
+          (Vercel app)  (TLS, HTTP→HTTPS redirect)          └──▶ Gemini API
+```
+
+- **api**: the image built from `Dockerfile` (Python 3.12, runs as a non-root user, has a health check on `/api/health`)
+- **redis**: the ingredient cache and rate-limit counters, with no persistence and a 64 MB LRU memory cap
+- **caddy**: terminates TLS and gets a Let's Encrypt certificate for `SITE_ADDRESS` automatically. It overwrites `X-Forwarded-For` with the real client address, so the stack sets `TRUST_PROXY=1`.
+
+Only ports 80 and 443 are published. Port 8000 and Redis are reachable only inside the Compose network.
+
+### Run the backend stack locally
 
 ```bash
-npm run build
-npm run start
+cp deploy.env.example deploy.env   # add GEMINI_API_KEY
 ```
-The app will be available at `http://localhost:5173` (frontend) and `http://localhost:8000` (backend).
 
-### Cloud Deployment
+```bash
+docker compose up -d --build --wait
+```
 
-You can deploy this project on:
+```bash
+INSECURE=1 HTTP_URL=http://localhost deploy/smoke.sh https://localhost
+```
 
-- Vercel (frontend)
-- Netlify (frontend)
-- Railway (fullstack)
-- Heroku (backend)
-- Any Node.js or Python hosting platform
+With `SITE_ADDRESS` unset, Caddy serves `https://localhost` with its own local CA, so `curl` needs `-k` (which `INSECURE=1` adds). Stop the stack with `docker compose down`.
 
-**Backend:**  
-Deploy the FastAPI server using Uvicorn or Gunicorn.  
-Set your environment variables (e.g., `GEMINI_API_KEY`) in your cloud provider.
+`deploy/smoke.sh` checks:
+- `/api/health` reports Redis `ok`
+- the catalogue has more than 27,000 products
+- an empty chat message gets `422`
+- a CORS preflight from the Vercel origin is allowed
+- plain HTTP redirects to HTTPS
 
-**Frontend:**  
-Deploy the React app using Vercel, Netlify, or similar platforms.  
-Set `NODE_ENV=production` for production builds.
+`CHAT=1` adds two real `/api/chat` calls, which use Gemini once.
 
-Refer to your cloud provider's documentation for
+### Deploy to EC2
+
+1. **Launch an instance.** Use Ubuntu 24.04 and a small instance type, with `deploy/user-data.sh` as its user data (it installs Docker and the Compose plugin). Attach a security group with:
+   - SSH (22) from your IP only
+   - HTTP (80) and HTTPS (443) from anywhere
+   - no rule for 8000
+2. **Point a domain at it.** A free DuckDNS subdomain works: set it to the instance's public IP (an Elastic IP keeps the address stable across stops).
+3. **Write the server's settings.** `cp deploy.env.example deploy.env` and fill in `GEMINI_API_KEY` and `ALLOWED_ORIGINS`. `deploy.env` is git-ignored.
+4. **Deploy:**
+   ```bash
+   SSH_HOST=<public-ip> SSH_KEY=~/.ssh/htr.pem SITE_ADDRESS=yourname.duckdns.org deploy/deploy.sh
+   ```
+   `deploy.sh` does the following:
+   - uploads the committed tree with `git archive` (uncommitted and git-ignored files never leave your machine)
+   - uploads `deploy.env` with mode 600
+   - switches `/opt/hacktherecipe/current` to `releases/<commit>`
+   - runs `docker compose up -d --build --wait`
+
+   Re-running it deploys the new commit, and the Redis and Caddy volumes are kept.
+5. **Check it:**
+   ```bash
+   HTTP_URL=http://yourname.duckdns.org deploy/smoke.sh https://yourname.duckdns.org
+   ```
+6. **Connect the frontend.** Set `VITE_API_BASE=https://yourname.duckdns.org` in the Vercel project and redeploy it. `*.vercel.app` origins are always allowed by CORS; add any other domain to `ALLOWED_ORIGINS`.
+
+### Rehearse the EC2 deploy on Floci (no AWS account)
+
+[Floci](https://github.com/floci-io/floci) is an MIT-licensed AWS emulator on `localhost:4566`. Its EC2 instances are real Docker containers, with SSH key injection, user data, and security-group ports forwarded to the host. `deploy/floci/` uses it to run the same steps as above with the AWS CLI:
+- create the key pair, the security group and the Ubuntu 24.04 instance with the same user data
+- deploy with the same `deploy.sh`
+- run the same `smoke.sh`
+
+Requires Docker and the AWS CLI v2.
+
+```bash
+docker compose -f deploy/floci/compose.yaml up -d
+```
+
+```bash
+deploy/floci/rehearse.sh
+```
+
+```bash
+deploy/floci/teardown.sh
+```
+
+- `rehearse.sh` provisions the instance (`provision.sh`), deploys the current `HEAD` and runs the smoke test through the forwarded HTTPS port. Connection details are saved in `deploy/floci/.state/target.env`, which is git-ignored.
+- `ENV_FILE` defaults to `deploy.env`, or to `deploy.env.example` when that file is missing; without a Gemini key, everything except `/api/chat` works.
+- The scripts refuse any AWS endpoint other than `localhost`, and use dummy credentials, so they cannot touch a real AWS account.
+
+Differences from real EC2:
+- The instance is a container without systemd, so the user data starts `dockerd` directly and uses the `vfs` storage driver (overlay cannot be nested). Builds are slower and use more disk than on a VM.
+- Floci's metadata-service proxy can hold port 80 on all addresses inside the instance, so the rehearsal publishes Caddy on the instance's private IP (`BIND_ADDRESS`), which is where Floci forwards ports 80 and 443.
+- Security groups are not enforced as a firewall: Floci only uses the rules to decide which ports to forward. Floci publishes the SSH and forwarded ports on all host interfaces, so run it on a trusted network.
+- The login user is `root` (on Ubuntu AMIs it is `ubuntu`), and the HTTPS certificate comes from Caddy's local CA instead of Let's Encrypt.
+- Floci itself needs the Docker socket, which gives it full control of the local Docker daemon.
+
+### GitHub Actions
+
+- **`ci.yml` → `docker` job:** builds the image, starts the stack and runs `smoke.sh` on every push.
+- **`deploy.yml`, on push to `main`:** runs the Floci rehearsal (provision → deploy → smoke test → tear down).
+- **`deploy.yml`, run manually with `target: ec2`:** deploys to the real instance with `deploy.sh`, then runs `smoke.sh` against the public domain. It runs in the `production` environment, which needs:
+  - secrets `EC2_SSH_KEY`, `EC2_KNOWN_HOSTS` (output of `ssh-keyscan <host>`, so the host key is pinned) and `DEPLOY_ENV` (contents of `deploy.env`)
+  - variables `EC2_HOST` and `SITE_ADDRESS`
 
 ## Contributing
 
