@@ -1,0 +1,72 @@
+name: Deploy
+
+# push to main      -> rehearse the EC2 deployment on Floci (local AWS emulator)
+# manual, target=ec2 -> deploy to the real server over SSH
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "floci: rehearse on the AWS emulator; ec2: deploy to the real instance"
+        type: choice
+        options: [floci, ec2]
+        default: floci
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  floci:
+    if: github.event_name == 'push' || inputs.target == 'floci'
+    name: Rehearse EC2 deploy on Floci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Floci
+        run: |
+          docker compose -f deploy/floci/compose.yaml up -d
+          for _ in $(seq 1 30); do curl -fsS localhost:4566/_floci/health >/dev/null && break; sleep 2; done
+      - name: Provision instance, deploy and smoke-test
+        run: deploy/floci/rehearse.sh
+      - name: Floci logs
+        if: failure()
+        run: docker compose -f deploy/floci/compose.yaml logs --tail 200
+      - name: Tear down
+        if: always()
+        run: deploy/floci/teardown.sh || true
+
+  ec2:
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'ec2'
+    name: Deploy to EC2
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    # Secrets: EC2_SSH_KEY (private key), EC2_KNOWN_HOSTS (ssh-keyscan of the
+    # instance, so the host key is pinned), DEPLOY_ENV (contents of deploy.env).
+    # Variables: EC2_HOST (public IP or DNS), SITE_ADDRESS (API domain).
+    env:
+      SSH_HOST: ${{ vars.EC2_HOST }}
+      SITE_ADDRESS: ${{ vars.SITE_ADDRESS }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write SSH key, known hosts and env file
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          DEPLOY_ENV: ${{ secrets.DEPLOY_ENV }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$DEPLOY_ENV" > deploy.env
+      - name: Deploy
+        run: SSH_KEY="$HOME/.ssh/deploy_key" SSH_USER=ubuntu deploy/deploy.sh
+      - name: Smoke test
+        run: HTTP_URL="http://$SITE_ADDRESS" deploy/smoke.sh "https://$SITE_ADDRESS"

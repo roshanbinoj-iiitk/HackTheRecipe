@@ -46,3 +46,19 @@ jobs:
         run: mypy
       - name: Tests
         run: pytest -q
+
+  docker:
+    name: Docker stack (build and HTTPS smoke test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start API + Redis + Caddy
+        # No Gemini key: the smoke test does not call /api/chat.
+        run: |
+          cp deploy.env.example deploy.env
+          docker compose up -d --build --wait --wait-timeout 180
+      - name: Smoke test through Caddy
+        run: INSECURE=1 HTTP_URL=http://localhost deploy/smoke.sh https://localhost
+      - name: Container logs
+        if: failure()
+        run: docker compose logs --tail 100
