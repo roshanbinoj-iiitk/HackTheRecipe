@@ -17,9 +17,6 @@ services:
       REDIS_URL: redis://redis:6379/0
       REDIS_SSL: "false"
       TRUST_PROXY: "1"
-      DB_DIR: /data
-    volumes:
-      - api-data:/data
     depends_on:
       redis:
         condition: service_healthy
@@ -58,6 +55,5 @@ services:
         condition: service_healthy
 
 volumes:
-  api-data:
   caddy-data:
   caddy-config:

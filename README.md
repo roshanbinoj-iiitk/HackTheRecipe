@@ -217,7 +217,10 @@ browser ──HTTPS──▶ Caddy :443 ──▶ api :8000 (FastAPI, not publis
           (Vercel app)  (TLS, HTTP→HTTPS redirect)          └──▶ Gemini API
 ```
 
-- **api**: the image built from `Dockerfile` (Python 3.12, runs as a non-root user, has a health check on `/api/health`)
+- **api**: the image built from `Dockerfile`:
+  - Python 3.12, runs as a non-root user, health check on `/api/health`
+  - `products.db` is built from the CSV at image build time, so a CSV change only needs a rebuild
+  - runs `WEB_CONCURRENCY` uvicorn worker processes (default 2, about 200 MB each)
 - **redis**: the ingredient cache and rate-limit counters, with no persistence and a 64 MB LRU memory cap
 - **caddy**: terminates TLS and gets a Let's Encrypt certificate for `SITE_ADDRESS` automatically. It overwrites `X-Forwarded-For` with the real client address, so the stack sets `TRUST_PROXY=1`.
 
@@ -266,7 +269,7 @@ With `SITE_ADDRESS` unset, Caddy serves `https://localhost` with its own local C
    - switches `/opt/hacktherecipe/current` to `releases/<commit>`
    - runs `docker compose up -d --build --wait`
 
-   Re-running it deploys the new commit, and the Redis and Caddy volumes are kept.
+   Re-running it deploys the new commit, and Caddy's certificate volume is kept.
 5. **Check it:**
    ```bash
    HTTP_URL=http://yourname.duckdns.org deploy/smoke.sh https://yourname.duckdns.org
