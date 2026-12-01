@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { API_BASE } from "@/lib/apiBase";
+import { API_BASE, productImageUrl } from "@/lib/apiBase";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import type { IngredientMatch, Product } from "@/types";
@@ -307,7 +307,7 @@ export default function ChatWindow({
           )}
           <ul>
             {ing.matches.map((match, matchIndex) => {
-              const imageUrl = match.imageUrl;
+              const imageUrl = match.id ? productImageUrl(match.id) : match.imageUrl;
               const displayPrice = match.discountPrice || match.price;
               const showPointerHere = showDemoPointer && matchIndex === 0;
 

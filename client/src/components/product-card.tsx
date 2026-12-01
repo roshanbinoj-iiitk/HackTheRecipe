@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import type { Product } from "@/types";
+import { productImageUrl } from "@/lib/apiBase";
 
 interface ProductCardProps {
   product: Product;
@@ -48,7 +49,8 @@ export default function ProductCard({
           </div>
         ) : (
           <img
-            src={product.imageUrl}
+            src={productImageUrl(product.id)}
+            loading="lazy"
             alt={product.productName}
             className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
             onError={handleImageError}

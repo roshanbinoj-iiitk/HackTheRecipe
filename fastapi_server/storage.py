@@ -8,6 +8,7 @@ from sqlalchemy.pool import StaticPool
 from typing import List
 
 from models import ProductDB, Base
+import images  # imported before create_all so the image_cache table is created
 
 BASE_DIR = Path(__file__).resolve().parent
 CSV_PATH = BASE_DIR / "bigbasket_products.csv"
@@ -108,6 +109,10 @@ class DBStorage:
             )
             return items, total
 
+    def get_product(self, product_id: str) -> ProductDB | None:
+        with SessionLocal() as session:
+            return session.get(ProductDB, product_id)
+
     def get_categories(self) -> List[str]:
         with SessionLocal() as session:
             rows: list[tuple[str]] = (
@@ -152,3 +157,4 @@ class DBStorage:
         return query.order_by(ProductDB.productName.asc())
 
 storage = DBStorage()
+image_resolver = images.ImageResolver(SessionLocal)

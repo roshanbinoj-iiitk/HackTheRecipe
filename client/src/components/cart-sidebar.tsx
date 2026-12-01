@@ -9,6 +9,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import type { CartItem } from "@/hooks/use-cart";
+import { productImageUrl } from "@/lib/apiBase";
 
 interface CartSidebarProps {
   isOpen: boolean;
@@ -87,7 +88,7 @@ export default function CartSidebar({
               className="flex items-center space-x-4 bg-gray-50 p-4 rounded-lg"
             >
               <img
-                src={item.product.imageUrl}
+                src={productImageUrl(item.product.id)}
                 alt={item.product.productName}
                 className="w-16 h-16 object-cover rounded-md"
                 onError={(e) => {

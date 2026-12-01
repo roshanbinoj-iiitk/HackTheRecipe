@@ -13,10 +13,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Query
 from typing import List
 from models import Product, PaginatedProducts
-from storage import storage
+from storage import image_resolver, storage
 from fastapi.middleware.cors import CORSMiddleware
 from chat import router as chat_router, redis_status, warm_up_redis
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -135,6 +135,21 @@ def get_products_by_category(
 @app.get("/api/products/categories", response_model=List[str])
 def get_product_categories():
     return storage.get_categories()
+
+@app.get("/api/products/{product_id}/image")
+def get_product_image(product_id: str):
+    """Redirect to the product's current CDN image.
+
+    The CSV's image URLs are stale (old host, old version numbers), so the
+    working URL is looked up once and cached; see images.py. 404 when no
+    image exists, so the frontend shows its placeholder."""
+    product = storage.get_product(product_id)
+    if product is None:
+        raise HTTPException(status_code=404, detail="Product not found")
+    url = image_resolver.resolve(product_id, str(product.imageUrl or ""))
+    if not url:
+        raise HTTPException(status_code=404, detail="Image not available")
+    return RedirectResponse(url, status_code=302, headers={"Cache-Control": "public, max-age=86400"})
 
 # @app.post("/api/products", response_model=ProductDB)
 # def create_product(product: InsertProduct):
